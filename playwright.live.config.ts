@@ -2,6 +2,7 @@ import { defineConfig, devices } from '@playwright/test'
 
 export default defineConfig({
   testDir: './tests',
+  outputDir: 'test-results/live',
   testMatch: '**/live-api.spec.ts',
   reporter: 'list',
   use: {

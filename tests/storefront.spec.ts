@@ -117,3 +117,27 @@ test('filtros conservados, sin resultados y ruta inexistente', async ({
     page.getByRole('heading', { name: 'Nos salimos del camino.' }),
   ).toBeVisible()
 })
+
+test('las cuentas demo no envían credenciales ni consultan geografía real', async ({
+  page,
+}) => {
+  const requests: string[] = []
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname.startsWith('/api/'))
+      requests.push(request.url())
+  })
+  await page.goto('/ingresar')
+  await expect(
+    page.getByRole('button', { name: 'Ingresar', exact: true }),
+  ).toBeDisabled()
+  await expect(page.getByLabel('Usuario', { exact: true })).toBeDisabled()
+  await expect(page.getByRole('main')).toContainText(
+    'Las cuentas no están habilitadas en modo demostración',
+  )
+  await page.goto('/registro')
+  await expect(
+    page.getByRole('button', { name: 'Crear mi cuenta' }),
+  ).toBeDisabled()
+  await expect(page.getByLabel('País', { exact: true })).toBeDisabled()
+  expect(requests).toEqual([])
+})

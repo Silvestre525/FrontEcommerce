@@ -6,6 +6,7 @@ import '@fontsource-variable/dm-sans'
 import '@fontsource-variable/space-grotesk'
 import { App } from './app/App'
 import './styles/global.css'
+import './styles/auth.css'
 
 const client = new QueryClient({
   defaultOptions: {

@@ -1,5 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowUpRight, Menu, Search, ShoppingBag, X } from 'lucide-react'
+import {
+  ArrowUpRight,
+  Menu,
+  Search,
+  ShoppingBag,
+  UserRound,
+  X,
+} from 'lucide-react'
 import {
   Link,
   NavLink,
@@ -13,6 +20,19 @@ import { useCart } from '../features/cart/store'
 import { HomePage, CatalogPage } from '../features/catalog/CatalogPages'
 import { ProductPage } from '../features/catalog/ProductPage'
 import { CartPage } from '../features/cart/CartPage'
+import { LoginPage } from '../features/auth/LoginPage'
+import { RegisterPage } from '../features/auth/RegisterPage'
+import { AccountPage } from '../features/auth/AccountPage'
+import {
+  PasswordResetPage,
+  PasswordConfirmPage,
+  EmailConfirmPage,
+} from '../features/auth/EmailPages'
+import {
+  RequireSession,
+  SessionBoundary,
+} from '../features/auth/SessionBoundary'
+import { useSession } from '../features/auth/session'
 
 function RouteFocus() {
   const { pathname } = useLocation()
@@ -31,6 +51,7 @@ function RouteFocus() {
 
 function Header() {
   const [open, setOpen] = useState(false)
+  const token = useSession((state) => state.token)
   const menuButton = useRef<HTMLButtonElement>(null)
   const count = useCart((state) =>
     state.items.reduce((sum, item) => sum + item.quantity, 0),
@@ -69,6 +90,14 @@ function Header() {
             aria-label="Buscar productos"
           >
             <Search size={21} />
+          </Link>
+          <Link
+            to={token ? '/cuenta' : '/ingresar'}
+            className="icon-button account-link"
+            aria-label={token ? 'Mi cuenta' : 'Ingresar a mi cuenta'}
+            onClick={close}
+          >
+            <UserRound size={21} aria-hidden="true" />
           </Link>
           <NavLink
             to="/bolsa"
@@ -114,6 +143,9 @@ function Header() {
             </Link>
             <Link to="/bolsa" onClick={close}>
               Mi bolsa
+            </Link>
+            <Link to={token ? '/cuenta' : '/ingresar'} onClick={close}>
+              {token ? 'Mi cuenta' : 'Ingresar'}
             </Link>
           </nav>
         )}
@@ -181,6 +213,7 @@ function Layout() {
         Saltar al contenido
       </a>
       <RouteFocus />
+      <SessionBoundary />
       <Header />
       <main id="main-content" tabIndex={-1}>
         <Outlet />
@@ -214,6 +247,20 @@ export function App() {
         <Route path="catalogo" element={<CatalogPage />} />
         <Route path="producto/:id" element={<ProductPage />} />
         <Route path="bolsa" element={<CartPage />} />
+        <Route path="ingresar" element={<LoginPage />} />
+        <Route path="registro" element={<RegisterPage />} />
+        <Route path="password-reset" element={<PasswordResetPage />} />
+        <Route
+          path="password-reset/confirm"
+          element={<PasswordConfirmPage />}
+        />
+        <Route
+          path="email-verification/confirm"
+          element={<EmailConfirmPage />}
+        />
+        <Route element={<RequireSession />}>
+          <Route path="cuenta" element={<AccountPage />} />
+        </Route>
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>

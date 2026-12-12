@@ -10,9 +10,11 @@ import { Link } from 'react-router-dom'
 import { DEMO_MODE, formatPrice, priceToCents } from '../../lib/catalog'
 import { ProductImage } from '../../components/ProductImage'
 import { subtotalCents, useCart } from './store'
+import { useSession } from '../auth/session'
 
 export function CartPage() {
   const { items, remove, setQuantity } = useCart()
+  const token = useSession((state) => state.token)
   const count = items.reduce((sum, item) => sum + item.quantity, 0)
   const cents = subtotalCents(items)
   const amount = `${Math.floor(cents / 100)}.${String(cents % 100).padStart(2, '0')}`
@@ -139,6 +141,15 @@ export function CartPage() {
                   : 'Por ahora podés armar y guardar tu bolsa. La confirmación de pedidos se incorporará en la próxima etapa.'}
               </p>
             </div>
+            {!DEMO_MODE && !token && (
+              <Link
+                className="text-link cart-login-link"
+                to="/ingresar?next=%2Fbolsa"
+              >
+                Ingresar sin perder mi bolsa{' '}
+                <ArrowUpRight size={16} aria-hidden="true" />
+              </Link>
+            )}
             <p className="summary-footnote">
               La bolsa no reserva inventario. Precios y disponibilidad sujetos a
               validación al confirmar. No se ha calculado envío.

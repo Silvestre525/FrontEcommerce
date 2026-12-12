@@ -37,6 +37,32 @@ test('catálogo real a través del proxy, sin productos ficticios', async ({
   expect(errors).toEqual([])
 })
 
+test('geografía pública y formulario de registro real sin crear cuentas', async ({
+  page,
+  request,
+}) => {
+  const response = await request.get('/api/geo/countries/?page_size=100')
+  expect(response.ok()).toBe(true)
+  const countries = await response.json()
+  expect(Array.isArray(countries.results)).toBe(true)
+  await page.goto('/registro')
+  await expect(
+    page.getByRole('heading', { name: 'Hacé lugar para vos.' }),
+  ).toBeVisible()
+  if (countries.results.length) {
+    const country = countries.results[0]
+    await page
+      .getByLabel('País', { exact: true })
+      .selectOption(String(country.id))
+    await expect(page.getByLabel('Provincia', { exact: true })).toBeEnabled()
+  }
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true)
+})
+
 test('inicio real y bolsa vacía sin cobros ni checkout simulado', async ({
   page,
 }) => {

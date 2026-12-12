@@ -2,8 +2,10 @@ import { defineConfig, devices } from '@playwright/test'
 
 export default defineConfig({
   testDir: './tests',
-  testIgnore: '**/live-api.spec.ts',
+  outputDir: 'test-results/storefront',
+  testIgnore: ['**/live-api.spec.ts', '**/auth.spec.ts'],
   fullyParallel: true,
+  workers: 2,
   reporter: 'list',
   use: {
     baseURL: 'http://127.0.0.1:5173',

@@ -19,19 +19,19 @@ El diseño seguirá la skill `frontend-design` instalada en `.agents/skills/fron
 
 ## Estado actual
 
-| Etapa                   | Estado                                                                                                           |
-| ----------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| Análisis inicial        | Contratos públicos revisados y validados en ejecución; resto del backend pendiente                               |
-| Guía de trabajo         | Creada                                                                                                           |
-| Identidad y diseño      | Propuesta implementada: Andar, nombre provisional; identidad final pendiente                                     |
-| Base React + Vite       | Implementada y validada                                                                                          |
-| Integración con API     | Lectura pública validada contra backend real vacío; catálogo con productos pendiente de validar con datos reales |
-| Tienda y cuenta         | Inicio, catálogo, detalle y bolsa implementados; cuenta pendiente                                                |
-| Checkout y pedidos      | Pendiente                                                                                                        |
-| Panel administrativo    | Etapa posterior                                                                                                  |
-| Validación y despliegue | Build, lint, 97 tests unitarios/componentes y 16 pruebas de navegador aprobados; despliegue pendiente            |
+| Etapa                   | Estado                                                                                                                      |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Análisis inicial        | Contratos públicos revisados y validados en ejecución; resto del backend pendiente                                          |
+| Guía de trabajo         | Creada                                                                                                                      |
+| Identidad y diseño      | Propuesta implementada: Andar, nombre provisional; identidad final pendiente                                                |
+| Base React + Vite       | Implementada y validada                                                                                                     |
+| Integración con API     | Lectura pública validada contra backend real vacío; catálogo con productos pendiente de validar con datos reales            |
+| Tienda y cuenta         | Tienda y cuenta implementadas; autenticación/correo validados con API simulada, prueba con cuenta/SMTP reales pendiente     |
+| Checkout y pedidos      | Pendiente                                                                                                                   |
+| Panel administrativo    | Etapa posterior                                                                                                             |
+| Validación y despliegue | Build y lint aprobados; 250 tests unitarios/componentes, 16 tienda, 40 cuentas por lotes y 6 API real; despliegue pendiente |
 
-**Próximo paso:** validar el catálogo con productos reales cuando estén disponibles y continuar con autenticación y cuenta. Después implementar checkout idempotente y pedidos. No se cargaron seeds ni se modificó el backend.
+**Próximo paso:** implementar checkout idempotente y pedidos. En paralelo, validar catálogo y autenticación con datos/cuenta de prueba autorizados y configurar SMTP/FRONTEND_URL para probar entrega real de correo. No se cargaron seeds ni se modificó el backend.
 
 ## 0. Preparación y análisis
 
@@ -41,7 +41,8 @@ El diseño seguirá la skill `frontend-design` instalada en `.agents/skills/fron
 - [x] Identificar los límites de pagos, logística, facturación y variantes.
 - [x] Instalar y leer la skill `frontend-design` de `anthropics/skills`.
 - [x] Crear esta guía de seguimiento.
-- [ ] Revisar los contratos concretos de perfil, categorías, geografía y pedidos antes de implementar sus consumidores.
+- [x] Revisar los contratos concretos de perfil, categorías y geografía antes de implementar sus consumidores.
+- [ ] Revisar contratos de pedidos antes de implementar checkout y su consulta.
 - [x] Verificar versiones disponibles de Node.js y del gestor de paquetes: Node 26.3.0 y npm 11.16.0.
 - [ ] Confirmar cómo iniciar el backend local sin alterar datos existentes.
 - [x] Comprobar la API en ejecución y los datos disponibles para desarrollo: health correcto, catálogo y categorías vacíos. Falta validar lecturas con productos reales.
@@ -96,9 +97,9 @@ Referencias del backend:
 - [ ] Alinear `FRONTEND_URL` para los enlaces de correo; el valor predeterminado de desarrollo del backend es `http://localhost:3000`.
 - [x] Implementar y probar resolución de imágenes relativas/absolutas; comprobación con media real pendiente de datos.
 - [x] Consumir `count`, `next`, `previous` y `results`, no el alias `products`; validar paginación multipágina con datos reales cuando existan.
-- [ ] Normalizar errores por campo, errores anidados, `detail` y otros formatos presentes en la API.
+- [x] Normalizar errores de cuenta por campo/anidados y mostrar mensajes seguros para errores generales (`detail`, `error`, `non_field_errors`); catálogo conserva su manejo de errores.
 - [ ] Tratar errores de red, `401`, `403`, `404`, `409`, `429` y `503` con mensajes y acciones apropiadas.
-- [ ] Respetar `Retry-After` y evitar reintentos indiscriminados, especialmente en mutaciones.
+- [x] Respetar `Retry-After` en formularios de cuenta y evitar reintentos automáticos; extender la política a futuras mutaciones de checkout.
 - [x] Limitar llamadas redundantes mediante TanStack Query, debounce y revalidación controlada; sin reintentos automáticos.
 - [x] Restringir paginación de categorías, omitir credenciales en lecturas públicas y no registrar tokens. Autenticación todavía no implementada.
 
@@ -142,26 +143,28 @@ API principal: `GET /api/product/public_catalog/`, `GET /api/product/{id}/public
 - [x] Mostrar subtotal orientativo en ARS usando centavos enteros.
 - [ ] Revalidar los productos antes de confirmar; el precio y stock definitivos los determina el backend.
 - [ ] Resolver artículos que ya no están disponibles y cambios de precio.
-- [ ] Conservar el carrito al iniciar sesión o volver del login.
+- [x] Conservar el carrito al iniciar sesión o volver del login, usando un destino local validado.
 - [x] Probar persistencia, cantidades y cálculos con pruebas unitarias y navegador en modo demo.
 
 **Criterio de finalización:** carrito recuperable y editable que no se presenta como una reserva de inventario.
 
 ## 7. Autenticación y cuenta
 
-- [ ] Implementar registro con `username`, `email`, `password` y `persona`.
-- [ ] Consultar geografía para el campo ciudad según los contratos reales.
-- [ ] Implementar login, consulta del perfil y logout.
-- [ ] Aplicar token DRF en memoria y documentar que recargar requiere iniciar sesión de nuevo; revisar esta política antes de implementar si se necesita persistencia.
-- [ ] No asumir JWT ni refresh token: manejar la expiración y solicitar nuevo login.
+- [x] Implementar registro con `username`, `email`, `password` y `persona`; probar mutaciones con API simulada, no con cuentas reales.
+- [x] Consultar país/provincia/ciudad según contratos reales, con paginación y reinicio de selecciones dependientes; validar geografía real en modo lectura.
+- [x] Implementar login, consulta del perfil y logout; probar éxito, errores, revocación fallida y expiración mediante respuestas simuladas.
+- [x] Aplicar token DRF sólo en memoria, sin URLs ni claves de caché, y documentar que recargar requiere iniciar sesión de nuevo.
+- [x] No asumir JWT ni refresh token: manejar `401` autenticado y solicitar nuevo login.
 - [ ] Separar rutas de cliente y administración; los permisos efectivos siguen siendo responsabilidad del servidor.
-- [ ] Limpiar datos privados de la caché al cerrar sesión o cambiar de cuenta.
-- [ ] Implementar solicitud y confirmación de recuperación de contraseña.
-- [ ] Implementar solicitud y confirmación de verificación de email.
-- [ ] Respetar las rutas `/password-reset/confirm/` y `/email-verification/confirm/` utilizadas por el backend.
-- [ ] No consumir tokens por un GET, no incluir analytics en esas páginas y configurar política de referencia adecuada.
-- [ ] No exigir verificación de email para comprar si el backend no lo exige.
-- [ ] Mostrar el perfil en modo lectura; no prometer edición sin comprobar que exista una operación compatible.
+- [x] Cancelar consultas en curso y limpiar datos privados de la caché al cerrar sesión o cambiar de cuenta.
+- [x] Implementar solicitud y confirmación de recuperación de contraseña; respuestas simuladas, sin envíos reales.
+- [x] Implementar solicitud y confirmación de verificación de email; no afirmar entrega por una respuesta genérica.
+- [x] Respetar `/password-reset/confirm/` y `/email-verification/confirm/` y retirar parámetros sensibles del historial visible, conservándolos sólo en memoria.
+- [x] No consumir tokens por un GET, no incluir analytics/imágenes externas en esas páginas y mantener `no-referrer`.
+- [x] No exigir verificación de email para ingresar ni añadir una barrera inexistente a futuras compras.
+- [x] Mostrar el perfil en modo lectura; indicar que el panel administrativo todavía no está disponible.
+- [ ] Validar autenticación y registro contra Django usando una cuenta de prueba autorizada.
+- [ ] Configurar `FRONTEND_URL` y SMTP y probar enlaces/entrega real de correos. No se alteró la configuración del backend.
 
 **Criterio de finalización:** registro, login, logout y flujos de correo probados; no afirmar entrega efectiva sólo por una respuesta genérica.
 
@@ -220,13 +223,13 @@ Implementar después de validar el circuito del cliente. Ruta propuesta: `/gesti
 ## 11. Validación y publicación
 
 - [ ] Ejecutar pruebas unitarias de carrito, importes, normalización de errores y lógica de checkout.
-- [ ] Ejecutar pruebas de componentes para formularios y estados de carga/error.
+- [x] Ejecutar pruebas de controles de formulario, contraseñas, errores, sesión y peticiones. Ampliarlas al implementar checkout.
 - [ ] Probar el circuito completo con Playwright: catálogo → carrito → login → checkout → pedido.
 - [ ] Probar checkout con stock insuficiente, sesión vencida y reintento idempotente.
 - [ ] Probar separación de permisos entre público, cliente y administrador.
 - [x] Revisar capturas del inicio en móvil y escritorio; ajustar encuadre editorial. Revisión visual completa de todas las pantallas todavía pendiente.
 - [ ] Revisar teclado, foco, contraste y movimiento reducido.
-- [x] Ejecutar lint, comprobación de tipos, 97 pruebas unitarias/componentes y build de producción de esta entrega.
+- [x] Ejecutar lint, comprobación de tipos, 250 pruebas unitarias/componentes y build de producción de la segunda entrega.
 - [ ] Verificar reescritura de rutas de la SPA para accesos directos y enlaces de correo.
 - [ ] Documentar API, CORS/proxy, media, HTTPS y cabeceras necesarias para producción.
 - [x] Actualizar `README.md` con instalación, comandos, configuración y limitaciones.
@@ -260,6 +263,19 @@ Cualquier incorporación requiere revisar y, cuando corresponda, ampliar el back
 | Panel administrativo                     | Posterior al MVP de clientes                                                       |
 
 ## Registro de avances
+
+### Segunda entrega — 2026-12-12
+
+- Cuenta: login, registro con geografía, perfil protegido, logout, recuperación y verificación por correo.
+- Seguridad: token sólo en memoria, claves de caché sin tokens, cancelación/limpieza de consultas privadas, validación del retorno local y confirmación de enlaces sólo por POST explícito.
+- Revisión final: logout desacoplado de la pantalla, deduplicado y protegido contra cambios de sesión. Cambiar al catálogo mientras se revoca no cancela la petición ni causa una redirección tardía. Regresión probada en los cuatro viewports.
+- Responsive: cuenta y formularios probados en 320, 390, 768 y 1440 px; capturas de cuenta y registro revisadas. Foco de errores corregido para esperar a que finalice el envío del formulario.
+- Validación: build, lint, formato y 250 pruebas unitarias/componentes aprobados; 40 escenarios de cuentas aprobados en lotes por viewport; 16 escenarios de tienda/demo y 6 escenarios de lectura contra Django aprobados.
+- La ejecución conjunta de navegadores agotó su límite de 120 segundos; se completó la validación de cuentas en lotes más pequeños y se limitaron workers a dos para próximas ejecuciones.
+- Límite: los POST de cuentas/correo se interceptaron con fixtures. No se crearon usuarios ni se enviaron mensajes en el backend real. Se validó geografía real sin enviar el registro. Falta prueba autorizada con cuenta y SMTP reales.
+- Siguiente entrega: checkout idempotente y pedidos. Configuración de correo del backend y aprobación final de marca pendientes.
+
+### Historial anterior
 
 | Fecha      | Entrega                                                                                             | Validación / limitaciones                                                                                                                                                                                                                                                  |
 | ---------- | --------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

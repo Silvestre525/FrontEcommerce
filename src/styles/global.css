@@ -103,14 +103,15 @@ main:focus {
 .skip-link {
   position: fixed;
   left: 16px;
-  top: -90px;
+  top: 12px;
+  clip-path: inset(100%);
   z-index: 100;
   background: #fff;
   padding: 15px;
   border: 2px solid var(--blue);
 }
 .skip-link:focus {
-  top: 12px;
+  clip-path: none;
 }
 .top-line {
   min-height: 34px;

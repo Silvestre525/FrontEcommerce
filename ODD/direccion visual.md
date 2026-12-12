@@ -56,6 +56,18 @@ El detalle pasa de dos columnas a una. La bolsa pasa de resumen lateral a resume
 - Modo real por defecto. Modo demostración activado explícitamente mediante `npm run dev:demo`, con aviso persistente y carrito separado. Un error de API nunca se sustituye silenciosamente por productos ficticios.
 - Responsive desde 320 px, foco visible, reducción de movimiento y controles etiquetados. Las comprobaciones automáticas y revisión visual deben registrarse por separado de esta intención.
 
+## Segunda entrega: autenticación y cuenta
+
+Mantener paleta, familias y escala. Login/registro usan una columna de marca tranquila a la izquierda y formulario a la derecha; en móvil, el texto de marca se compacta y el formulario ocupa una sola columna. Recuperación y confirmación priorizan instrucciones y una acción explícita, sin fotografía remota ni analytics. La cuenta organiza datos de lectura y verificación, sin simular pedidos ni gestión aún no implementados.
+
+```text
+Escritorio: [mensaje de marca / nota de sesión] [título + formulario + enlaces]
+Móvil:     [título] [nota breve] [campos apilados] [acción] [ayuda]
+Cuenta:    [saludo / cerrar sesión] [datos personales | verificación de correo]
+```
+
+Se descartó un login centrado sobre foto: no mejora la tarea, resta contraste y agrega solicitudes externas en páginas sensibles. Los campos tienen etiquetas permanentes, errores asociados y botones de mostrar contraseña. El foco se dirige a errores y se conserva la bolsa al cambiar de sesión. El rol real no se convierte en una autorización sólo por ocultar enlaces; la API sigue siendo la autoridad. Demo muestra formularios deshabilitados con explicación y no envía credenciales reales.
+
 ## Pendientes de decisión
 
 Nombre definitivo, público más específico, logo y fotografías propias. Esta dirección es una propuesta implementable y revisable, no una aprobación de marca por parte del usuario.
