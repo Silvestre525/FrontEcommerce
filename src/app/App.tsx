@@ -1,0 +1,221 @@
+import { useEffect, useRef, useState } from 'react'
+import { ArrowUpRight, Menu, Search, ShoppingBag, X } from 'lucide-react'
+import {
+  Link,
+  NavLink,
+  Outlet,
+  Route,
+  Routes,
+  useLocation,
+} from 'react-router-dom'
+import { DEMO_MODE } from '../lib/catalog'
+import { useCart } from '../features/cart/store'
+import { HomePage, CatalogPage } from '../features/catalog/CatalogPages'
+import { ProductPage } from '../features/catalog/ProductPage'
+import { CartPage } from '../features/cart/CartPage'
+
+function RouteFocus() {
+  const { pathname } = useLocation()
+  const previous = useRef(pathname)
+  useEffect(() => {
+    if (previous.current !== pathname) {
+      previous.current = pathname
+      window.scrollTo({ top: 0, behavior: 'instant' })
+      document
+        .querySelector<HTMLElement>('#main-content')
+        ?.focus({ preventScroll: true })
+    }
+  }, [pathname])
+  return null
+}
+
+function Header() {
+  const [open, setOpen] = useState(false)
+  const menuButton = useRef<HTMLButtonElement>(null)
+  const count = useCart((state) =>
+    state.items.reduce((sum, item) => sum + item.quantity, 0),
+  )
+  const location = useLocation()
+  const close = () => setOpen(false)
+  return (
+    <>
+      <div className="top-line">
+        <span>Ropa, zapatillas y accesorios. A tu manera.</span>
+        <span className="top-line-right">Hecho para tu día a día</span>
+      </div>
+      <header className="site-header">
+        <Link
+          to="/"
+          className="brand"
+          aria-label="Andar, inicio"
+          onClick={close}
+        >
+          andar<span className="brand-dot">.</span>
+        </Link>
+        <nav className="desktop-nav" aria-label="Navegación principal">
+          <NavLink to="/" end>
+            Inicio
+          </NavLink>
+          <NavLink to="/catalogo">Explorar catálogo</NavLink>
+          <Link to="/catalogo?search=zapatillas">
+            Zapatillas
+            <ArrowUpRight size={13} aria-hidden="true" />
+          </Link>
+        </nav>
+        <div className="header-actions">
+          <Link
+            to="/catalogo#buscar"
+            className="icon-button desktop-search"
+            aria-label="Buscar productos"
+          >
+            <Search size={21} />
+          </Link>
+          <NavLink
+            to="/bolsa"
+            className="bag-link"
+            aria-label={`Bolsa, ${count} ${count === 1 ? 'artículo' : 'artículos'}`}
+            onClick={close}
+          >
+            <ShoppingBag size={21} aria-hidden="true" />
+            <span className="bag-label">Bolsa</span>
+            <span className="bag-count">{count}</span>
+          </NavLink>
+          <button
+            ref={menuButton}
+            className="icon-button mobile-toggle"
+            aria-label={open ? 'Cerrar menú' : 'Abrir menú'}
+            aria-expanded={open}
+            aria-controls="mobile-navigation"
+            onClick={() => setOpen(!open)}
+          >
+            {open ? <X size={23} /> : <Menu size={23} />}
+          </button>
+        </div>
+        {open && (
+          <nav
+            id="mobile-navigation"
+            className="mobile-nav"
+            aria-label="Navegación móvil"
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') {
+                close()
+                menuButton.current?.focus()
+              }
+            }}
+          >
+            <Link to="/" onClick={close}>
+              Inicio
+            </Link>
+            <Link to="/catalogo" onClick={close}>
+              Explorar catálogo
+            </Link>
+            <Link to="/catalogo?search=zapatillas" onClick={close}>
+              Zapatillas
+            </Link>
+            <Link to="/bolsa" onClick={close}>
+              Mi bolsa
+            </Link>
+          </nav>
+        )}
+      </header>
+      {DEMO_MODE && (
+        <div className="demo-notice" role="note">
+          <span className="demo-dot" />
+          Modo demostración · Productos, precios e imágenes de ejemplo. No se
+          realizan compras.
+        </div>
+      )}
+      <span className="sr-only" aria-live="polite">
+        {location.pathname === '/bolsa' ? 'Mi bolsa' : 'Tienda Andar'}
+      </span>
+    </>
+  )
+}
+
+function Footer() {
+  return (
+    <footer className="site-footer">
+      <div className="footer-top">
+        <div>
+          <Link className="brand" to="/">
+            andar<span className="brand-dot">.</span>
+          </Link>
+          <p>
+            Menos reglas.
+            <br />
+            Más vos.
+          </p>
+        </div>
+        <div className="footer-nav">
+          <h2>Encontrá tu próxima combinación</h2>
+          <Link to="/catalogo">
+            Explorar todo <ArrowUpRight size={16} aria-hidden="true" />
+          </Link>
+          <Link to="/bolsa">Ver mi bolsa</Link>
+        </div>
+        <div className="footer-note">
+          <p>
+            Una selección de ropa,
+            <br />
+            zapatillas y accesorios
+            <br />
+            para moverte a tu manera.
+          </p>
+          <span>Argentina · Precios en ARS</span>
+        </div>
+      </div>
+      <div className="footer-bottom">
+        <span>
+          © {new Date().getFullYear()} Andar. Nombre de marca provisional.
+        </span>
+        <span>Fotografía editorial de referencia · Unsplash</span>
+      </div>
+    </footer>
+  )
+}
+
+function Layout() {
+  return (
+    <>
+      <a className="skip-link" href="#main-content">
+        Saltar al contenido
+      </a>
+      <RouteFocus />
+      <Header />
+      <main id="main-content" tabIndex={-1}>
+        <Outlet />
+      </main>
+      <Footer />
+    </>
+  )
+}
+
+function NotFound() {
+  return (
+    <section className="container not-found">
+      <span className="error-number">404</span>
+      <h1>Nos salimos del camino.</h1>
+      <p>
+        Esta página no existe. Tu próxima combinación puede estar en el
+        catálogo.
+      </p>
+      <Link className="button button-dark" to="/catalogo">
+        Explorar catálogo <ArrowUpRight size={18} />
+      </Link>
+    </section>
+  )
+}
+
+export function App() {
+  return (
+    <Routes>
+      <Route element={<Layout />}>
+        <Route index element={<HomePage />} />
+        <Route path="catalogo" element={<CatalogPage />} />
+        <Route path="producto/:id" element={<ProductPage />} />
+        <Route path="bolsa" element={<CartPage />} />
+        <Route path="*" element={<NotFound />} />
+      </Route>
+    </Routes>
+  )
+}

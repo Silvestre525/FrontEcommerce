@@ -2,7 +2,7 @@
 
 ## Objetivo
 
-Construir en `FrontEcommerce` una tienda de indumentaria con React, Vite y TypeScript, conectada al backend Django REST Framework de `ecommerce`.
+Construir en `FrontEcommerce` una tienda de moda para ropa, zapatillas y accesorios con React, Vite y TypeScript, conectada al backend Django REST Framework de `ecommerce`.
 
 Primero se implementará el circuito del cliente: explorar productos, gestionar el carrito, iniciar sesión, confirmar un pedido y consultar su estado. El panel administrativo se abordará después.
 
@@ -19,19 +19,19 @@ El diseño seguirá la skill `frontend-design` instalada en `.agents/skills/fron
 
 ## Estado actual
 
-| Etapa | Estado |
-| --- | --- |
-| Análisis inicial | Realizado mediante lectura de código y documentación; falta validación en ejecución |
-| Guía de trabajo | Creada |
-| Identidad y diseño | Pendiente |
-| Base React + Vite | Pendiente |
-| Integración con API | Pendiente |
-| Tienda y cuenta | Pendiente |
-| Checkout y pedidos | Pendiente |
-| Panel administrativo | Etapa posterior |
-| Validación y despliegue | Pendiente |
+| Etapa                   | Estado                                                                                                           |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Análisis inicial        | Contratos públicos revisados y validados en ejecución; resto del backend pendiente                               |
+| Guía de trabajo         | Creada                                                                                                           |
+| Identidad y diseño      | Propuesta implementada: Andar, nombre provisional; identidad final pendiente                                     |
+| Base React + Vite       | Implementada y validada                                                                                          |
+| Integración con API     | Lectura pública validada contra backend real vacío; catálogo con productos pendiente de validar con datos reales |
+| Tienda y cuenta         | Inicio, catálogo, detalle y bolsa implementados; cuenta pendiente                                                |
+| Checkout y pedidos      | Pendiente                                                                                                        |
+| Panel administrativo    | Etapa posterior                                                                                                  |
+| Validación y despliegue | Build, lint, 97 tests unitarios/componentes y 16 pruebas de navegador aprobados; despliegue pendiente            |
 
-**Próximo paso:** definir el brief visual y el alcance de la primera versión antes de escribir componentes de interfaz.
+**Próximo paso:** validar el catálogo con productos reales cuando estén disponibles y continuar con autenticación y cuenta. Después implementar checkout idempotente y pedidos. No se cargaron seeds ni se modificó el backend.
 
 ## 0. Preparación y análisis
 
@@ -42,9 +42,9 @@ El diseño seguirá la skill `frontend-design` instalada en `.agents/skills/fron
 - [x] Instalar y leer la skill `frontend-design` de `anthropics/skills`.
 - [x] Crear esta guía de seguimiento.
 - [ ] Revisar los contratos concretos de perfil, categorías, geografía y pedidos antes de implementar sus consumidores.
-- [ ] Verificar versiones disponibles de Node.js y del gestor de paquetes.
+- [x] Verificar versiones disponibles de Node.js y del gestor de paquetes: Node 26.3.0 y npm 11.16.0.
 - [ ] Confirmar cómo iniciar el backend local sin alterar datos existentes.
-- [ ] Comprobar la API en ejecución y los datos disponibles para desarrollo.
+- [x] Comprobar la API en ejecución y los datos disponibles para desarrollo: health correcto, catálogo y categorías vacíos. Falta validar lecturas con productos reales.
 
 **Criterio de finalización:** entorno y contratos verificados, sin asumir que la documentación equivale a una prueba de funcionamiento.
 
@@ -55,13 +55,13 @@ Aplicar el proceso de la skill: planificar, revisar contra el brief, construir y
 - [ ] Definir o confirmar el nombre de la tienda y su público objetivo.
 - [ ] Confirmar el estilo de indumentaria y si existen logo, fotografías o identidad de marca.
 - [ ] Acordar el alcance visual inicial: catálogo/inicio, detalle, carrito y autenticación.
-- [ ] Proponer una paleta de 4 a 6 colores con nombre, hexadecimal y función.
-- [ ] Elegir una o dos familias tipográficas y una escala de tamaños y pesos.
-- [ ] Definir espaciados, anchos de contenido, radios, bordes y jerarquía de controles.
-- [ ] Comparar alternativas de distribución mediante wireframes de escritorio y móvil.
-- [ ] Explicar qué decisiones vinculan el diseño con esta tienda y no con una plantilla genérica.
-- [ ] Revisar y ajustar el plan antes de implementar las pantallas.
-- [ ] Registrar la dirección elegida en un documento de diseño dentro de `ODD`.
+- [x] Proponer una paleta de 4 a 6 colores con nombre, hexadecimal y función.
+- [x] Elegir una o dos familias tipográficas y una escala de tamaños y pesos.
+- [x] Definir espaciados, anchos de contenido, radios, bordes y jerarquía de controles.
+- [x] Comparar alternativas de distribución mediante wireframes de escritorio y móvil.
+- [x] Explicar qué decisiones vinculan el diseño con esta tienda y no con una plantilla genérica.
+- [x] Revisar y ajustar el plan antes de implementar las pantallas.
+- [x] Registrar la dirección propuesta en `ODD/direccion visual.md`; no implica aprobación definitiva de marca.
 
 **Criterio de finalización:** brief definido, dirección visual revisada y tokens suficientes para construir una interfaz coherente.
 
@@ -69,16 +69,16 @@ Aplicar el proceso de la skill: planificar, revisar contra el brief, construir y
 
 Stack propuesto: React, Vite, TypeScript, React Router, TanStack Query, React Hook Form, Zod y Zustand. Confirmar versiones compatibles al instalar; incorporar cada dependencia cuando tenga una función concreta.
 
-- [ ] Inicializar React + Vite + TypeScript preservando `ODD`, las skills y archivos existentes.
-- [ ] Elegir un gestor de paquetes y conservar un único lockfile.
-- [ ] Configurar scripts de desarrollo, build, lint y pruebas.
-- [ ] Organizar `src/app`, `src/components`, `src/features`, `src/lib` y `src/styles`.
-- [ ] Configurar navegación, layouts y página de ruta inexistente.
-- [ ] Crear configuración de entorno y `.env.example` sin secretos.
-- [ ] Elegir consulta directa a Django o proxy Vite y documentar la opción.
-- [ ] Configurar el cliente HTTP y tipos de datos compartidos.
-- [ ] Incorporar Vitest y Testing Library; añadir Playwright para el circuito completo.
-- [ ] Verificar que la base compila y que lint y pruebas iniciales pasan.
+- [x] Inicializar React + Vite + TypeScript preservando `ODD`, las skills y archivos existentes.
+- [x] Elegir npm y conservar `package-lock.json` como único lockfile de paquetes.
+- [x] Configurar scripts de desarrollo, build, lint y pruebas.
+- [x] Organizar `src/app`, `src/components`, `src/features`, `src/lib` y `src/styles`.
+- [x] Configurar navegación, layouts y página de ruta inexistente.
+- [x] Crear configuración de entorno y `.env.example` sin secretos.
+- [x] Elegir proxy Vite local para `/api` y `/media` y documentar la opción.
+- [x] Configurar el cliente HTTP y tipos de datos compartidos del catálogo público.
+- [x] Incorporar Vitest, Testing Library y Playwright; pruebas de compra se añadirán al implementar checkout.
+- [x] Verificar que la base compila y que lint y pruebas iniciales pasan.
 
 **Criterio de finalización:** proyecto ejecutable y compilable con instrucciones reproducibles.
 
@@ -91,28 +91,28 @@ Referencias del backend:
 - `ecommerce/core/settings.py`.
 - OpenAPI: `/api/schema/`; documentación interactiva: `/api/docs/`.
 
-- [ ] Configurar origen local de Vite, normalmente `http://localhost:5173`, y acceso a la API.
+- [x] Configurar origen local de Vite, puerto 5173, y proxy al backend en puerto 8000.
 - [ ] Alinear `CORS_ALLOWED_ORIGINS` cuando se utilice acceso directo entre orígenes.
 - [ ] Alinear `FRONTEND_URL` para los enlaces de correo; el valor predeterminado de desarrollo del backend es `http://localhost:3000`.
-- [ ] Resolver imágenes de media tanto con URLs relativas como absolutas, según la respuesta real.
-- [ ] Consumir paginación mediante `count`, `next`, `previous` y `results`, no el alias `products`.
+- [x] Implementar y probar resolución de imágenes relativas/absolutas; comprobación con media real pendiente de datos.
+- [x] Consumir `count`, `next`, `previous` y `results`, no el alias `products`; validar paginación multipágina con datos reales cuando existan.
 - [ ] Normalizar errores por campo, errores anidados, `detail` y otros formatos presentes en la API.
 - [ ] Tratar errores de red, `401`, `403`, `404`, `409`, `429` y `503` con mensajes y acciones apropiadas.
 - [ ] Respetar `Retry-After` y evitar reintentos indiscriminados, especialmente en mutaciones.
-- [ ] Limitar llamadas redundantes mediante caché, debounce y configuración de revalidación; el catálogo público tiene límites de solicitudes.
-- [ ] No enviar tokens a URLs externas ni registrar credenciales.
+- [x] Limitar llamadas redundantes mediante TanStack Query, debounce y revalidación controlada; sin reintentos automáticos.
+- [x] Restringir paginación de categorías, omitir credenciales en lecturas públicas y no registrar tokens. Autenticación todavía no implementada.
 
 **Criterio de finalización:** capa de API probada con respuestas reales y fallos controlados.
 
 ## 4. Sistema de interfaz
 
-- [ ] Implementar los tokens visuales definidos en la etapa de diseño.
-- [ ] Crear encabezado, navegación móvil, contenedor principal y pie de página.
-- [ ] Crear botones, enlaces, campos, selectores, avisos y componentes de carga.
-- [ ] Definir estados de carga, vacío, error y éxito en cada pantalla.
-- [ ] Asegurar etiquetas, HTML semántico, foco visible y navegación por teclado.
+- [x] Implementar los tokens visuales definidos en la etapa de diseño.
+- [x] Crear encabezado, navegación móvil, contenedor principal y pie de página.
+- [x] Crear botones, enlaces, campos, selectores, avisos y componentes de carga para esta entrega.
+- [x] Definir estados de carga, vacío, error y éxito en las pantallas implementadas.
+- [x] Incorporar etiquetas, HTML semántico, foco visible y navegación por teclado; auditoría exhaustiva pendiente.
 - [ ] Gestionar foco y cierre por teclado en cualquier diálogo o panel superpuesto.
-- [ ] Respetar `prefers-reduced-motion` y evitar animación decorativa innecesaria.
+- [x] Respetar `prefers-reduced-motion` y evitar animación decorativa innecesaria.
 - [ ] Revisar contraste, textos largos y distribución en móvil, tableta y escritorio.
 
 **Criterio de finalización:** componentes accesibles y coherentes, no sólo una pantalla estática.
@@ -122,28 +122,28 @@ Referencias del backend:
 API principal: `GET /api/product/public_catalog/`, `GET /api/product/{id}/public_detail/` y `GET /api/category/public_list/`.
 
 - [ ] Mostrar productos reales con imagen, nombre, precio ARS, talle y color.
-- [ ] Implementar categorías, búsqueda con debounce y ordenamiento admitido por la API.
-- [ ] Mantener filtros y página en la URL para compartir y recuperar la navegación.
-- [ ] Incorporar paginación y reiniciarla al cambiar filtros.
-- [ ] Diseñar estados sin resultados, sin imagen y de error de carga.
-- [ ] Crear detalle público con cantidad y acción para agregar al carrito.
-- [ ] Tratar cada `id` como una variante independiente; no agrupar productos por nombre.
-- [ ] No inventar cantidades de stock, descuentos, reseñas, descripciones ni galerías.
+- [x] Implementar categorías, búsqueda con debounce y ordenamiento admitido por la API; probados con dataset demo y contratos simulados.
+- [x] Mantener filtros y página en la URL para compartir y recuperar la navegación.
+- [x] Incorporar paginación y reiniciarla al cambiar filtros; prueba multipágina real pendiente de datos.
+- [x] Diseñar estados sin resultados, sin imagen y de error de carga.
+- [x] Crear detalle público con cantidad y acción para agregar al carrito; probado con demo, pendiente de producto real.
+- [x] Tratar cada `id` como una variante independiente; no agrupar productos por nombre.
+- [x] No inventar cantidades de stock, descuentos, reseñas, descripciones ni galerías. Demo explícita sin fallback automático.
 - [ ] Definir cómo obtener opciones de talle y color antes de ofrecer filtros por ID; verificar si requieren endpoints adicionales.
-- [ ] Tratar un detalle no disponible sin afirmar que sabemos si se agotó, se desactivó o no existe.
+- [x] Tratar un detalle no disponible sin afirmar que sabemos si se agotó, se desactivó o no existe.
 
 **Criterio de finalización:** catálogo y detalle utilizables sin autenticación y conectados a la API real.
 
 ## 6. Carrito
 
-- [ ] Implementar estado del carrito con persistencia local y sin credenciales ni dirección de envío.
-- [ ] Agregar, quitar y modificar cantidades enteras positivas por variante.
-- [ ] Agrupar entradas del mismo `id` y calcular el contador de unidades.
-- [ ] Mostrar subtotal orientativo en ARS sin errores de precisión monetaria.
+- [x] Implementar estado del carrito con persistencia local validada y sin credenciales ni dirección; separar demo y real.
+- [x] Agregar, quitar y modificar cantidades enteras positivas por variante.
+- [x] Agrupar entradas del mismo `id` y calcular el contador de unidades.
+- [x] Mostrar subtotal orientativo en ARS usando centavos enteros.
 - [ ] Revalidar los productos antes de confirmar; el precio y stock definitivos los determina el backend.
 - [ ] Resolver artículos que ya no están disponibles y cambios de precio.
 - [ ] Conservar el carrito al iniciar sesión o volver del login.
-- [ ] Probar persistencia, cantidades y cálculos.
+- [x] Probar persistencia, cantidades y cálculos con pruebas unitarias y navegador en modo demo.
 
 **Criterio de finalización:** carrito recuperable y editable que no se presenta como una reserva de inventario.
 
@@ -224,13 +224,13 @@ Implementar después de validar el circuito del cliente. Ruta propuesta: `/gesti
 - [ ] Probar el circuito completo con Playwright: catálogo → carrito → login → checkout → pedido.
 - [ ] Probar checkout con stock insuficiente, sesión vencida y reintento idempotente.
 - [ ] Probar separación de permisos entre público, cliente y administrador.
-- [ ] Revisar visualmente las pantallas en móvil y escritorio; usar capturas si el entorno lo permite.
+- [x] Revisar capturas del inicio en móvil y escritorio; ajustar encuadre editorial. Revisión visual completa de todas las pantallas todavía pendiente.
 - [ ] Revisar teclado, foco, contraste y movimiento reducido.
-- [ ] Ejecutar lint, comprobación de tipos, pruebas y build de producción.
+- [x] Ejecutar lint, comprobación de tipos, 97 pruebas unitarias/componentes y build de producción de esta entrega.
 - [ ] Verificar reescritura de rutas de la SPA para accesos directos y enlaces de correo.
 - [ ] Documentar API, CORS/proxy, media, HTTPS y cabeceras necesarias para producción.
-- [ ] Actualizar `README.md` con instalación, comandos, configuración y limitaciones.
-- [ ] Registrar exactamente qué validaciones se ejecutaron y qué queda sin verificar.
+- [x] Actualizar `README.md` con instalación, comandos, configuración y limitaciones.
+- [x] Registrar exactamente qué validaciones se ejecutaron y qué queda sin verificar.
 
 **Criterio de finalización:** entrega reproducible, validada y sin presentar funcionalidades pendientes como integraciones terminadas.
 
@@ -249,18 +249,19 @@ Cualquier incorporación requiere revisar y, cuando corresponda, ampliar el back
 
 ## Decisiones abiertas
 
-| Decisión | Situación |
-| --- | --- |
-| Nombre, público e identidad de marca | Pendiente de definición |
-| Dirección visual y fotografías | Pendiente de definición |
-| Versiones y gestor de paquetes | Verificar al crear la base |
-| Acceso a Django por proxy o CORS directo | Definir al integrar |
-| Sesión persistente | Propuesta inicial: token en memoria; persistencia segura requiere diseño adicional |
-| Instrucciones para pago manual | Falta definir contenido comercial real; no inventar datos bancarios |
-| Panel administrativo | Posterior al MVP de clientes |
+| Decisión                                 | Situación                                                                          |
+| ---------------------------------------- | ---------------------------------------------------------------------------------- |
+| Nombre, público e identidad de marca     | Andar y moda urbana como propuesta; confirmación final pendiente                   |
+| Dirección visual y fotografías           | Blanco/cobalto, DM Sans + Space Grotesk; fotos Unsplash de referencia a reemplazar |
+| Versiones y gestor de paquetes           | npm, React 19, Vite 8 y TypeScript 5.9; versiones exactas en lockfile              |
+| Acceso a Django por proxy o CORS directo | Proxy Vite en desarrollo; producción debe configurar proxy o CORS explícitamente   |
+| Sesión persistente                       | Propuesta inicial: token en memoria; persistencia segura requiere diseño adicional |
+| Instrucciones para pago manual           | Falta definir contenido comercial real; no inventar datos bancarios                |
+| Panel administrativo                     | Posterior al MVP de clientes                                                       |
 
 ## Registro de avances
 
-| Fecha | Entrega | Validación / limitaciones |
-| --- | --- | --- |
-| 2026-12-12 | Análisis inicial, instalación de `frontend-design` y guía de trabajo | Lectura estática del backend y verificación de archivos de la skill. API, frontend y pruebas todavía no ejecutados. |
+| Fecha      | Entrega                                                                                             | Validación / limitaciones                                                                                                                                                                                                                                                  |
+| ---------- | --------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-12 | Análisis inicial, instalación de `frontend-design` y guía de trabajo                                | Lectura estática del backend y verificación de archivos de la skill.                                                                                                                                                                                                       |
+| 2026-12-12 | Primera entrega responsive de moda: dirección visual, React/Vite, inicio, catálogo, detalle y bolsa | Build y lint aprobados; 97 pruebas unitarias/componentes, 12 Playwright demo (320/390/768/1440 px) y 4 Playwright contra API real aprobadas. Backend disponible pero sin categorías/productos; no se alteraron datos. Autenticación, checkout y pedidos siguen pendientes. |
