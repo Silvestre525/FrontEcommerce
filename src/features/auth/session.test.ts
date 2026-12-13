@@ -37,6 +37,11 @@ describe('memory-only sessions', () => {
     '/catalogo?search=remera',
     '/producto/123',
     '/catalogo#buscar',
+    '/checkout',
+    '/pedidos',
+    '/pedidos/31',
+    '/gestion',
+    '/gestion/pedidos/31',
   ])('allows local return route %s', (path) =>
     expect(safeReturnTo(path)).toBe(path),
   )
@@ -53,7 +58,7 @@ describe('memory-only sessions', () => {
     '/%2f%2fevil.example',
     '/cuenta\n',
     '/cuenta/../ingresar',
-    '/gestion',
+    '/gestion/inexistente',
     '/cuenta con espacios',
   ])('rejects unsafe or looping return target %s', (path) =>
     expect(safeReturnTo(path)).toBe('/cuenta'),

@@ -68,6 +68,31 @@ Cuenta:    [saludo / cerrar sesión] [datos personales | verificación de correo
 
 Se descartó un login centrado sobre foto: no mejora la tarea, resta contraste y agrega solicitudes externas en páginas sensibles. Los campos tienen etiquetas permanentes, errores asociados y botones de mostrar contraseña. El foco se dirige a errores y se conserva la bolsa al cambiar de sesión. El rol real no se convierte en una autorización sólo por ocultar enlaces; la API sigue siendo la autoridad. Demo muestra formularios deshabilitados con explicación y no envía credenciales reales.
 
+## Tercera entrega: checkout, pedidos y gestión
+
+Se conserva blanco/cobalto y tipografía de Andar. Checkout usa formulario a la izquierda y resumen a la derecha; en móvil el resumen va debajo, sin un botón flotante que oculte el contenido. El énfasis visual está en «Confirmar pedido», no en simular un pago online. Los estados de resultado incierto tienen prioridad sobre cualquier acción de compra nueva.
+
+```text
+Checkout escritorio: [dirección opcional / validación] [artículos / total / confirmar]
+Checkout móvil:     [dirección] [artículos] [total] [confirmar o recuperar intento]
+Pedidos:           [estado / filtros] [lista] [detalle / historial / acciones válidas]
+Gestión:           [navegación sobria] [productos o pedidos] [formulario operativo]
+```
+
+Se descartan dashboards de métricas inventadas y grandes tarjetas de marketing en áreas operativas. Gestión conserva foco visible, confirmaciones explícitas para operaciones comerciales y tarjetas/listados que se adaptan a 320 px. Los endpoints faltantes se documentan en `endpoints pendientes.md`; las funciones dependientes permanecen bloqueadas, nunca simuladas.
+
+## Integración de referencias y relaciones
+
+El editor conserva los tokens de Andar. Las categorías y proveedores se muestran con casillas etiquetadas y su ID visible para distinguir nombres repetidos. En escritorio se distribuyen en dos columnas; en móvil, en una. No se usan listas multiselect dependientes de Ctrl ni etiquetas derivadas por coincidencia de nombre.
+
+```text
+[datos de venta / imagen] [stock y estado]
+[categorías y proveedores]
+[selecciones reales] [guardar relaciones por separado]
+```
+
+Se guarda la imagen mediante multipart y las relaciones mediante un PATCH JSON independiente, para distinguir entre omitir una relación y vaciarla con `[]`. Vaciar relaciones existentes requiere confirmación explícita. Errores de carga o referencias no incluidas en el listado no eliminan selecciones silenciosamente.
+
 ## Pendientes de decisión
 
 Nombre definitivo, público más específico, logo y fotografías propias. Esta dirección es una propuesta implementable y revisable, no una aprobación de marca por parte del usuario.

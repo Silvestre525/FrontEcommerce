@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import {
   ArrowUpRight,
   Menu,
@@ -33,6 +33,37 @@ import {
   SessionBoundary,
 } from '../features/auth/SessionBoundary'
 import { useSession } from '../features/auth/session'
+const CheckoutPage = lazy(() =>
+  import('../features/checkout/CheckoutPage').then((module) => ({
+    default: module.CheckoutPage,
+  })),
+)
+const OrdersPage = lazy(() =>
+  import('../features/orders').then((module) => ({
+    default: module.OrdersPage,
+  })),
+)
+const OrderDetailPage = lazy(() =>
+  import('../features/orders').then((module) => ({
+    default: module.OrderDetailPage,
+  })),
+)
+const ManagementLayout = lazy(() =>
+  import('../features/management').then((module) => ({
+    default: module.ManagementLayout,
+  })),
+)
+const ManagementProductsPage = lazy(() =>
+  import('../features/management').then((module) => ({
+    default: module.ManagementProductsPage,
+  })),
+)
+const ProductEditorPage = lazy(() =>
+  import('../features/management').then((module) => ({
+    default: module.ProductEditorPage,
+  })),
+)
+import { RequireAdministrator } from '../features/management/RequireAdministrator'
 
 function RouteFocus() {
   const { pathname } = useLocation()
@@ -216,7 +247,15 @@ function Layout() {
       <SessionBoundary />
       <Header />
       <main id="main-content" tabIndex={-1}>
-        <Outlet />
+        <Suspense
+          fallback={
+            <div className="container detail-loading" role="status">
+              Cargando pantalla…
+            </div>
+          }
+        >
+          <Outlet />
+        </Suspense>
       </main>
       <Footer />
     </>
@@ -260,6 +299,21 @@ export function App() {
         />
         <Route element={<RequireSession />}>
           <Route path="cuenta" element={<AccountPage />} />
+          <Route path="checkout" element={<CheckoutPage />} />
+          <Route path="pedidos" element={<OrdersPage />} />
+          <Route path="pedidos/:id" element={<OrderDetailPage />} />
+          <Route element={<RequireAdministrator />}>
+            <Route path="gestion" element={<ManagementLayout />}>
+              <Route index element={<ManagementProductsPage />} />
+              <Route path="nuevo" element={<ProductEditorPage />} />
+              <Route path="productos/:id" element={<ProductEditorPage />} />
+              <Route path="pedidos" element={<OrdersPage administrative />} />
+              <Route
+                path="pedidos/:id"
+                element={<OrderDetailPage administrative />}
+              />
+            </Route>
+          </Route>
         </Route>
         <Route path="*" element={<NotFound />} />
       </Route>

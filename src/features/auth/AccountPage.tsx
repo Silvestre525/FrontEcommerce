@@ -46,6 +46,9 @@ export function AccountPage() {
               : 'Tu espacio en Andar.'}
           </h1>
           <p>Tu cuenta, con lo importante a mano.</p>
+          <Link className="text-link" to="/pedidos">
+            Ver mis pedidos
+          </Link>
         </div>
         <button
           className="button button-outline"
@@ -112,9 +115,10 @@ export function AccountPage() {
               </p>
               {data.groups.includes('Administrador') && (
                 <p className="account-help">
-                  Tu cuenta tiene rol de administrador. El panel de gestión se
-                  incorporará en una etapa posterior; esta pantalla no habilita
-                  acciones administrativas.
+                  Tu cuenta tiene rol de administrador.{' '}
+                  <Link className="text-link" to="/gestion">
+                    Abrir gestión de productos y pedidos
+                  </Link>
                 </p>
               )}
             </section>

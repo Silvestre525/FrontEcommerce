@@ -275,6 +275,9 @@ test('logout continúa al navegar sin redirección tardía', async ({ page }) =>
       .getByRole('navigation', { name: 'Navegación principal' })
       .getByRole('link', { name: 'Explorar catálogo' })
       .click()
+  await expect(
+    page.getByRole('heading', { name: 'Encontrá lo que va con vos.' }),
+  ).toBeVisible()
   release()
   await expect(
     page.getByRole('link', { name: 'Ingresar a mi cuenta' }),

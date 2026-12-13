@@ -2,22 +2,31 @@ import { create } from 'zustand'
 
 interface SessionState {
   token: string | null
+  userId: number | null
   generation: number
   notice: string | null
-  start: (token: string) => void
+  start: (token: string, userId?: number) => void
   end: (notice?: string) => void
 }
 
 // Deliberately no persistence: browser storage must never contain credentials.
 export const useSession = create<SessionState>((set) => ({
   token: null,
+  userId: null,
   generation: 0,
   notice: null,
-  start: (token) =>
-    set((state) => ({ token, generation: state.generation + 1, notice: null })),
+  start: (token, userId) =>
+    set((state) => ({
+      token,
+      userId:
+        userId && Number.isSafeInteger(userId) && userId > 0 ? userId : null,
+      generation: state.generation + 1,
+      notice: null,
+    })),
   end: (notice) =>
     set((state) => ({
       token: null,
+      userId: null,
       generation: state.generation + 1,
       notice: notice ?? null,
     })),
@@ -41,7 +50,11 @@ export function safeReturnTo(value: string | null | undefined): string {
       url.origin !== 'https://andar.invalid'
     )
       return '/cuenta'
-    if (!/^\/(?:cuenta|bolsa|catalogo|producto\/\d+)\/?$/.test(url.pathname))
+    if (
+      !/^\/(?:cuenta|bolsa|catalogo|checkout|pedidos(?:\/\d+)?|gestion(?:\/(?:nuevo|productos\/\d+|pedidos(?:\/\d+)?))?|producto\/\d+)\/?$/.test(
+        url.pathname,
+      )
+    )
       return '/cuenta'
     return `${url.pathname}${url.search}${url.hash}`
   } catch {

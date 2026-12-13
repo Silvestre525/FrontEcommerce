@@ -123,7 +123,7 @@ export function RegisterPage() {
     resetField('password')
     resetField('confirmation')
     if (result.ok) {
-      start(result.data.token)
+      start(result.data.token, result.data.user_id)
       navigate(next, { replace: true })
     } else
       applyFieldErrors(result.error, setError, {

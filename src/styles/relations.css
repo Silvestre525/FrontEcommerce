@@ -1,0 +1,105 @@
+.management-editor-main {
+  min-width: 0;
+  display: grid;
+  gap: 24px;
+  align-content: start;
+}
+.relations-panel > h3 {
+  font-size: 21px;
+  letter-spacing: -0.03em;
+  margin-bottom: 14px;
+}
+.relations-panel > .management-note {
+  margin-bottom: 22px;
+  line-height: 1.8;
+}
+.management-form .relation-choices {
+  border: 0;
+  border-top: 1px solid var(--management-line);
+  padding: 20px 0;
+  margin: 0 0 16px;
+  min-width: 0;
+}
+.relation-choices > legend {
+  font-size: 14px;
+  font-weight: 600;
+  padding-right: 10px;
+}
+.relation-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 15px;
+  max-height: 320px;
+  overflow-y: auto;
+  padding: 4px;
+}
+.relations-panel .management-form .relation-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  padding: 11px 12px;
+  border: 1px solid var(--management-line);
+  border-radius: 4px;
+  min-height: 49px;
+  line-height: 1.6;
+  font-size: 13px;
+  min-width: 0;
+  cursor: pointer;
+}
+.management-form .relation-choice input {
+  width: 18px;
+  min-height: 18px;
+  height: 18px;
+  padding: 0;
+  flex: 0 0 18px;
+  accent-color: var(--management-blue);
+  margin: 3px 0 0;
+  border-radius: 2px;
+}
+.relation-choice > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.relation-choice small {
+  display: block;
+  font-size: 10px;
+  color: var(--management-muted);
+  font-weight: 400;
+}
+.management-form .relation-clear-confirm {
+  border-color: #d8bb9b;
+  background: #fffaf2;
+  font-size: 12px;
+  margin-bottom: 18px;
+}
+.relations-panel .management-actions {
+  margin-top: 12px;
+  flex-wrap: wrap;
+}
+.relations-panel .management-note {
+  font-size: 12px;
+}
+.relations-panel .management-notice {
+  font-size: 12px;
+  line-height: 1.8;
+}
+.relations-panel .management-notice > .management-button {
+  margin-top: 12px;
+}
+@media (max-width: 650px) {
+  .relation-options {
+    grid-template-columns: 1fr;
+    max-height: 280px;
+  }
+  .relations-panel .management-form .relation-choice {
+    font-size: 12px;
+    min-height: 49px;
+  }
+  .relations-panel .management-actions > .management-button {
+    width: 100%;
+  }
+  .relations-panel > h3 {
+    font-size: 20px;
+  }
+}

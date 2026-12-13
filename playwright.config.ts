@@ -3,7 +3,7 @@ import { defineConfig, devices } from '@playwright/test'
 export default defineConfig({
   testDir: './tests',
   outputDir: 'test-results/storefront',
-  testIgnore: ['**/live-api.spec.ts', '**/auth.spec.ts'],
+  testIgnore: ['**/live-api.spec.ts', '**/auth.spec.ts', '**/commerce.spec.ts'],
   fullyParallel: true,
   workers: 2,
   reporter: 'list',

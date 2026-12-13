@@ -133,14 +133,20 @@ export function CartPage() {
               <h3>
                 {DEMO_MODE
                   ? 'Estás explorando una demostración'
-                  : 'Checkout en preparación'}
+                  : 'Tu selección está lista para revisar'}
               </h3>
               <p>
                 {DEMO_MODE
                   ? 'Tu bolsa de ejemplo se guarda por separado. No se generan pedidos ni cobros.'
-                  : 'Por ahora podés armar y guardar tu bolsa. La confirmación de pedidos se incorporará en la próxima etapa.'}
+                  : 'Revisá disponibilidad, precios y dirección opcional antes de confirmar. El pedido no inicia un cobro.'}
               </p>
             </div>
+            {!DEMO_MODE && (
+              <Link className="button button-blue form-submit" to="/checkout">
+                Continuar con mi pedido{' '}
+                <ArrowUpRight size={17} aria-hidden="true" />
+              </Link>
+            )}
             {!DEMO_MODE && !token && (
               <Link
                 className="text-link cart-login-link"

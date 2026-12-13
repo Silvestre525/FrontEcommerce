@@ -7,6 +7,8 @@ import '@fontsource-variable/space-grotesk'
 import { App } from './app/App'
 import './styles/global.css'
 import './styles/auth.css'
+import './styles/checkout.css'
+import './styles/management.css'
 
 const client = new QueryClient({
   defaultOptions: {

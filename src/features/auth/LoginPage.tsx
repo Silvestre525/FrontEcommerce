@@ -29,7 +29,7 @@ export function LoginPage() {
     const result = await task.run((signal) => loginAccount(values, signal))
     resetField('password')
     if (result.ok) {
-      start(result.data.token)
+      start(result.data.token, result.data.user_id)
       navigate(next, { replace: true })
     } else
       applyFieldErrors(result.error, setError, {
