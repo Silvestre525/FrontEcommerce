@@ -11,11 +11,13 @@ import {
   listManagementProducts,
   PRODUCT_ORDERINGS,
   type ProductFilters,
+  type VariantOption,
 } from '../../lib/admin-api'
 import { formatPrice } from '../../lib/money'
 import { RequestError } from '../auth/FormParts'
 import { useSession } from '../auth/session'
 import { useProfile } from '../auth/useProfile'
+import { useVariantOptions } from './useVariantOptions'
 
 function positive(value: string | null, fallback: number) {
   return value &&
@@ -69,6 +71,39 @@ function SearchFilter({
   )
 }
 
+function VariantFilter({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string
+  value: string
+  options: VariantOption[] | undefined
+  onChange: (value: string) => void
+}) {
+  return (
+    <label>
+      {label}
+      <select
+        value={value}
+        disabled={!options?.length}
+        onChange={(event) => onChange(event.target.value)}
+      >
+        <option value="">Sin filtro</option>
+        {value && !options?.some(({ id }) => String(id) === value) && (
+          <option value={value}>{label} del enlace</option>
+        )}
+        {options?.map(({ id, title }) => (
+          <option key={id} value={id}>
+            {title}
+          </option>
+        ))}
+      </select>
+    </label>
+  )
+}
+
 export function ManagementProductsPage() {
   const { token, generation } = useSession()
   const profile = useProfile()
@@ -107,6 +142,11 @@ export function ManagementProductsPage() {
     staleTime: 60_000,
     gcTime: 0,
   })
+  const variants = useVariantOptions(token, generation, allowed)
+  const colors = variants.data?.colors
+  const sizes = variants.data?.sizes
+  const clearColor = !!filters.color && !colors?.length
+  const clearSize = !!filters.size && !sizes?.length
   function change(key: string, value: string) {
     setParams((previous) => {
       const next = new URLSearchParams(previous)
@@ -180,26 +220,18 @@ export function ManagementProductsPage() {
             ))}
           </select>
         </label>
-        <label>
-          Color
-          <select disabled aria-describedby="management-variant-filters-hint">
-            <option>
-              {filters.color
-                ? 'Color del enlace aplicado'
-                : 'Catálogo pendiente'}
-            </option>
-          </select>
-        </label>
-        <label>
-          Talle
-          <select disabled aria-describedby="management-variant-filters-hint">
-            <option>
-              {filters.size
-                ? 'Talle del enlace aplicado'
-                : 'Catálogo pendiente'}
-            </option>
-          </select>
-        </label>
+        <VariantFilter
+          label="Color"
+          value={filters.color ?? ''}
+          options={colors}
+          onChange={(value) => change('color', value)}
+        />
+        <VariantFilter
+          label="Talle"
+          value={filters.size ?? ''}
+          options={sizes}
+          onChange={(value) => change('size', value)}
+        />
         <label>
           Ordenar
           <select
@@ -235,17 +267,36 @@ export function ManagementProductsPage() {
           </select>
         </label>
       </div>
-      <p className="management-note" id="management-variant-filters-hint">
-        Podés buscar colores y talles por nombre. Sus selectores quedan
-        pendientes de los catálogos de la API; los filtros de un enlace se
-        conservan.
-      </p>
-      {(filters.color || filters.size) && (
+      {allowed && variants.isPending && (
+        <p className="management-note" role="status">
+          Cargando opciones de color y talle…
+        </p>
+      )}
+      {variants.isError && (
+        <div className="management-notice">
+          <p role="alert">
+            No pudimos cargar colores y talles. Podés buscarlos por nombre.
+          </p>
+          <button
+            className="management-button"
+            disabled={variants.isFetching}
+            onClick={() => void variants.refetch()}
+          >
+            Reintentar colores y talles
+          </button>
+        </div>
+      )}
+      {variants.data && (!colors?.length || !sizes?.length) && (
+        <p className="management-note">
+          Los catálogos vacíos se muestran con el selector deshabilitado.
+        </p>
+      )}
+      {(clearColor || clearSize) && (
         <div
           className="management-actions"
           aria-label="Filtros de variante del enlace"
         >
-          {filters.color && (
+          {clearColor && (
             <button
               className="management-button"
               onClick={() => change('color', '')}
@@ -253,7 +304,7 @@ export function ManagementProductsPage() {
               Quitar filtro de color
             </button>
           )}
-          {filters.size && (
+          {clearSize && (
             <button
               className="management-button"
               onClick={() => change('size', '')}

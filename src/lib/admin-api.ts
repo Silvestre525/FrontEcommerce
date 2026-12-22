@@ -489,6 +489,7 @@ export function adjustManagementStock(
   action: 'add' | 'reduce',
   quantity: number,
   signal?: AbortSignal,
+  key?: string,
 ) {
   const path = productPath(id)
   return exclusive(path, () => {
@@ -498,7 +499,12 @@ export function adjustManagementStock(
     return privateRequest(
       `${path}update_stock/`,
       token,
-      { method: 'PATCH', body, signal },
+      {
+        method: 'PATCH',
+        body,
+        signal,
+        ...(key && { headers: { 'Idempotency-Key': key } }),
+      },
       (value): StockAdjustmentResult => {
         const data = record(value)
         return {
@@ -514,13 +520,19 @@ export function toggleManagementProduct(
   token: string,
   id: number,
   signal?: AbortSignal,
+  key?: string,
 ) {
   const path = productPath(id)
   return exclusive(path, () =>
     privateRequest(
       `${path}toggle_status/`,
       token,
-      { method: 'PATCH', body: {}, signal },
+      {
+        method: 'PATCH',
+        body: {},
+        signal,
+        ...(key && { headers: { 'Idempotency-Key': key } }),
+      },
       parseAction,
     ),
   )

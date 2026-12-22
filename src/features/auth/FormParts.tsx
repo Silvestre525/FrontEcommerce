@@ -98,7 +98,7 @@ export function AuthShell({
           <Link
             to="/catalogo"
             className="auth-story-mark"
-            aria-label="Explorar Andar"
+            aria-label="a. Explorar catálogo"
           >
             a.
           </Link>

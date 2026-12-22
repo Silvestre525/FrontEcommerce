@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -42,6 +42,9 @@ export function OrderActions({
   const expired = useReservationExpired(order.expires_at)
   const [action, setAction] = useState<Action | null>(null)
   const [success, setSuccess] = useState('')
+  const actionsTitle = useRef<HTMLHeadingElement>(null)
+  const confirmationTitle = useRef<HTMLLegendElement>(null)
+  const confirmationTrigger = useRef<HTMLButtonElement | null>(null)
   const schema = z
     .object({
       reason: z.string().max(500, 'Usá hasta 500 caracteres.'),
@@ -96,9 +99,19 @@ export function OrderActions({
   const conflict =
     request.error instanceof ApiError && request.error.status === 409
 
-  function select(value: Action | null) {
+  useEffect(() => {
+    if (active) confirmationTitle.current?.focus()
+  }, [action, active])
+
+  function select(value: Action, trigger: HTMLButtonElement) {
+    confirmationTrigger.current = trigger
     setAction(value)
     setSuccess('')
+    form.reset()
+  }
+  function dismiss() {
+    confirmationTrigger.current?.focus()
+    setAction(null)
     form.reset()
   }
   async function submit(values: ActionFields) {
@@ -150,6 +163,7 @@ export function OrderActions({
     )
       return
     if (result.ok) {
+      actionsTitle.current?.focus()
       setAction(null)
       form.reset()
       setSuccess(
@@ -175,7 +189,7 @@ export function OrderActions({
       className="order-actions order-section"
       aria-labelledby="order-actions-title"
     >
-      <h2 id="order-actions-title">
+      <h2 id="order-actions-title" ref={actionsTitle} tabIndex={-1}>
         {administrative ? 'Gestionar pedido' : 'Opciones del pedido'}
       </h2>
       {success && (
@@ -202,7 +216,7 @@ export function OrderActions({
                 type="button"
                 className="button button-blue"
                 disabled={blocked || !canPay}
-                onClick={() => select('payment')}
+                onClick={(event) => select('payment', event.currentTarget)}
               >
                 Registrar pago manual
               </button>
@@ -212,7 +226,7 @@ export function OrderActions({
                 type="button"
                 className="button button-blue"
                 disabled={blocked}
-                onClick={() => select('transition')}
+                onClick={(event) => select('transition', event.currentTarget)}
               >
                 {nextStatus === 'SHIPPED'
                   ? 'Registrar envío'
@@ -224,7 +238,7 @@ export function OrderActions({
                 type="button"
                 className="button button-outline"
                 disabled={blocked}
-                onClick={() => select('cancel')}
+                onClick={(event) => select('cancel', event.currentTarget)}
               >
                 Cancelar pedido
               </button>
@@ -244,11 +258,17 @@ export function OrderActions({
           {action && active && (
             <form
               className="order-action-form"
-              onSubmit={form.handleSubmit(submit)}
+              onSubmit={(event) => void form.handleSubmit(submit)(event)}
+              onKeyDown={(event) => {
+                if (event.key === 'Escape' && !blocked) {
+                  event.preventDefault()
+                  dismiss()
+                }
+              }}
               noValidate
             >
               <fieldset disabled={blocked}>
-                <legend>
+                <legend ref={confirmationTitle} tabIndex={-1}>
                   {action === 'payment'
                     ? 'Confirmar pago verificado'
                     : action === 'cancel'
@@ -337,7 +357,7 @@ export function OrderActions({
                   <button
                     className="button button-outline"
                     type="button"
-                    onClick={() => select(null)}
+                    onClick={dismiss}
                   >
                     Volver sin cambios
                   </button>

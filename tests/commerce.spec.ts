@@ -271,13 +271,24 @@ test('compra completa con dirección y cancelación de pendiente', async ({
   await expect(
     page.getByRole('heading', { name: 'Pedido #31', exact: true }),
   ).toBeVisible()
-  await page
-    .getByRole('button', { name: 'Cancelar pedido', exact: true })
-    .click()
+  const cancel = page.getByRole('button', {
+    name: 'Cancelar pedido',
+    exact: true,
+  })
+  await cancel.click()
+  await expect(
+    page.locator('legend', { hasText: 'Confirmar cancelación' }),
+  ).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(cancel).toBeFocused()
+  await cancel.click()
   await page
     .getByRole('button', { name: 'Confirmar cancelación', exact: true })
     .click()
   await expect(page.locator('.order-status')).toContainText('Cancelado')
+  await expect(
+    page.getByRole('heading', { name: 'Opciones del pedido' }),
+  ).toBeFocused()
   await noOverflow(page)
 })
 
@@ -354,8 +365,36 @@ test('precio actualizado requiere revisión y retira los artículos comprados', 
     page.getByRole('heading', { name: 'Pedido #31 confirmado.' }),
   ).toBeVisible()
   await expect(
-    page.getByRole('link', { name: 'Bolsa, 0 artículos' }),
+    page.getByRole('link', { name: 'Bolsa 0 artículos' }),
   ).toBeVisible()
+})
+
+test('una revisión fallida bloquea confirmar aunque queden precios anteriores', async ({
+  page,
+}) => {
+  const state = await setup(page)
+  await checkoutFromProduct(page)
+  const confirm = page.getByRole('button', {
+    name: 'Confirmar pedido',
+    exact: true,
+  })
+  const update = page.getByRole('button', { name: 'Actualizar disponibilidad' })
+  await expect(confirm).toBeEnabled()
+  let unavailable = true
+  await page.route('**/api/product/1/public_detail/', (route) =>
+    unavailable
+      ? route.fulfill({ status: 503, json: { detail: 'Unavailable' } })
+      : route.fallback(),
+  )
+  await update.click()
+  await expect(page.getByRole('alert')).toContainText(
+    'El servicio no está disponible',
+  )
+  await expect(confirm).toBeDisabled()
+  expect(state.creates).toHaveLength(0)
+  unavailable = false
+  await update.click()
+  await expect(confirm).toBeEnabled()
 })
 
 test('cliente sin permisos no consulta endpoints de gestión', async ({
@@ -396,33 +435,65 @@ test('gestión edita sin stock genérico y ajusta por acción dedicada', async (
   })
 })
 
-test('un ajuste incierto exige revisar stock sin repetirlo automáticamente', async ({
+test('recupera un retiro con la misma clave tras recargar y muestra el stock actual', async ({
   page,
 }) => {
   const state = await setup(page, true)
-  let adjustments = 0
+  const attempts: Array<{ key: string; body: unknown }> = []
   await page.route('**/api/product/1/update_stock/', async (route) => {
-    adjustments++
-    state.stock += 3
-    return route.abort('failed')
+    attempts.push({
+      key: route.request().headers()['idempotency-key'],
+      body: route.request().postDataJSON(),
+    })
+    if (attempts.length === 1) {
+      state.stock = 7
+      return route.abort('failed')
+    }
+    return route.fulfill({
+      headers: { 'Idempotency-Replayed': 'true' },
+      json: {
+        message: 'Stock actualizado',
+        previous_stock: 20,
+        current_stock: 7,
+        product: {
+          ...state.product,
+          stock: 7,
+          is_active: true,
+          color: { id: 1, title: 'Negro' },
+          size: { id: 1, title: 'M' },
+          suppliers: [],
+          is_available: true,
+          is_low_stock: true,
+        },
+      },
+    })
   })
   await login(page, '/gestion/productos/1')
-  await page.getByLabel('Cantidad', { exact: true }).fill('3')
+  await page
+    .getByRole('combobox', { name: 'Movimiento' })
+    .selectOption('reduce')
+  await page.getByLabel('Cantidad', { exact: true }).fill('13')
   await page.getByRole('button', { name: 'Revisar ajuste' }).click()
   await page.getByRole('button', { name: 'Confirmar', exact: true }).click()
+  const recover = page.getByRole('button', {
+    name: 'Recuperar la misma operación',
+  })
+  await expect(recover).toBeEnabled()
+  expect(attempts).toHaveLength(1)
+  expect(attempts[0].key).toMatch(/^[0-9a-f-]{36}$/)
+  expect(attempts[0].body).toEqual({ action: 'reduce', quantity: 13 })
+  state.stock = 9
+  await login(page, '/gestion/productos/1')
+  await expect(page.locator('.management-stock-number')).toContainText('9')
+  await expect(recover).toBeEnabled()
+  expect(attempts).toHaveLength(1)
+  await recover.click()
   await expect(
-    page.getByText('El ajuste o cambio de estado pudo haberse aplicado.', {
-      exact: false,
-    }),
+    page.getByRole('status').filter({ hasText: 'Ajuste confirmado' }),
   ).toBeVisible()
-  await expect(page.locator('.management-stock-number')).toContainText('23')
-  expect(adjustments).toBe(1)
-  await page
-    .getByRole('button', {
-      name: 'Revisé los datos; habilitar una operación nueva',
-    })
-    .click()
-  await expect(page.getByLabel('Cantidad', { exact: true })).toHaveValue('')
+  await expect(recover).toHaveCount(0)
+  expect(attempts).toEqual([attempts[0], attempts[0]])
+  await expect(page.locator('.management-stock-number')).toContainText('9')
 })
 
 test('alta bloqueada y documentada si faltan colores y talles', async ({

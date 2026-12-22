@@ -29,7 +29,21 @@ test('inicio responsive y navegación móvil', async ({ page, isMobile }) => {
     fullPage: true,
   })
   if (isMobile) {
-    await page.getByRole('button', { name: 'Abrir menú' }).click()
+    const toggle = page.getByRole('button', { name: /menú$/ })
+    const mobileNav = page.getByRole('navigation', { name: 'Navegación móvil' })
+    await toggle.focus()
+    await page.keyboard.press('Enter')
+    await expect(mobileNav).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(mobileNav).toBeHidden()
+    await expect(toggle).toBeFocused()
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('Tab')
+    await expect(mobileNav.getByRole('link', { name: 'Inicio' })).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(mobileNav).toBeHidden()
+    await expect(toggle).toBeFocused()
+    await page.keyboard.press('Enter')
     await expect(
       page.getByRole('navigation', { name: 'Navegación móvil' }),
     ).toBeVisible()

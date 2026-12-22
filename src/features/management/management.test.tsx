@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../../lib/catalog'
 import { VariantCatalogUnavailableError } from '../../lib/admin-api'
 import { useSession } from '../auth/session'
+import { writeProductMutation } from './productMutationAttempt'
 import {
   ManagementLayout,
   ManagementProductsPage,
@@ -84,8 +85,9 @@ function mount(path: string) {
 }
 beforeEach(() => {
   vi.clearAllMocks()
+  sessionStorage.clear()
   serverProduct = { ...originalProduct }
-  useSession.getState().start(token)
+  useSession.getState().start(token, 11)
   mocks.getManagementProduct.mockImplementation(async () => serverProduct)
   mocks.getProductVariantOptions.mockResolvedValue(options)
   mocks.getManagementCategories.mockResolvedValue([{ id: 5, name: 'Camisas' }])
@@ -127,7 +129,9 @@ describe('management product UI', () => {
       '/gestion/pedidos',
     )
     await screen.findByText('No hay productos para mostrar')
-    expect(mocks.getProductVariantOptions).not.toHaveBeenCalled()
+    expect(
+      await screen.findByRole('option', { name: 'Azul' }),
+    ).toBeInTheDocument()
   })
   it('blocks creation explicitly when variant endpoints are missing and never sends a POST', async () => {
     mocks.getProductVariantOptions.mockRejectedValue(
@@ -238,7 +242,7 @@ describe('management product UI', () => {
     )
     expect(mocks.toggleManagementProduct).not.toHaveBeenCalled()
     await user.click(screen.getByRole('button', { name: 'Confirmar' }))
-    await screen.findByText('Desactivado')
+    await screen.findByText('Cambio de estado confirmado.')
     expect(
       screen.getByRole('checkbox', { name: 'Activo para la venta' }),
     ).not.toBeChecked()
@@ -300,13 +304,14 @@ describe('management product UI', () => {
       'add',
       3,
       expect.any(AbortSignal),
+      expect.any(String),
     )
     expect(
-      screen.getByRole('button', { name: 'Guardar cambios' }),
+      screen.getByRole('button', { name: 'Recuperar la misma operación' }),
     ).toBeDisabled()
     expect(
-      screen.getByRole('button', { name: 'Desactivar producto' }),
-    ).toBeDisabled()
+      screen.getByLabelText('Editar producto').closest('[inert]'),
+    ).not.toBeNull()
     serverProduct = { ...serverProduct, stock: 11 }
     await act(async () =>
       finish({
@@ -317,7 +322,9 @@ describe('management product UI', () => {
       }),
     )
     expect(
-      await screen.findByText('Stock actualizado Stock: 8 → 11.'),
+      await screen.findByText(
+        'Ajuste confirmado. Stock al aplicar la operación: 8 → 11.',
+      ),
     ).toBeInTheDocument()
     expect(mocks.updateManagementProduct).not.toHaveBeenCalled()
   })
@@ -347,6 +354,37 @@ describe('management product UI', () => {
     ).not.toBeInTheDocument()
     expect(screen.queryByText('Respuesta tardía')).not.toBeInTheDocument()
   })
+  it('recovers a stored operation only for its account and product', async () => {
+    writeProductMutation(12, 7, { key: 'different-account', kind: 'toggle' })
+    writeProductMutation(11, 8, { key: 'different-product', kind: 'toggle' })
+    mount('/gestion/productos/7')
+    expect(
+      await screen.findByRole('button', { name: 'Desactivar producto' }),
+    ).toBeEnabled()
+    expect(screen.queryByText('Operación guardada')).not.toBeInTheDocument()
+    expect(mocks.toggleManagementProduct).not.toHaveBeenCalled()
+  })
+  it('does not send an operation that could not be saved before sending', async () => {
+    const user = userEvent.setup()
+    mount('/gestion/productos/7')
+    await user.click(
+      await screen.findByRole('button', { name: 'Desactivar producto' }),
+    )
+    const write = vi
+      .spyOn(Storage.prototype, 'setItem')
+      .mockImplementationOnce(() => {
+        throw new Error('Storage unavailable')
+      })
+    try {
+      await user.click(screen.getByRole('button', { name: 'Confirmar' }))
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'No pudimos guardar o recuperar',
+      )
+      expect(mocks.toggleManagementProduct).not.toHaveBeenCalled()
+    } finally {
+      write.mockRestore()
+    }
+  })
   it('handles protected deletion by recommending deactivation', async () => {
     const user = userEvent.setup()
     mocks.deleteManagementProduct.mockRejectedValue(
@@ -355,9 +393,14 @@ describe('management product UI', () => {
     mount('/gestion/productos/7')
     await screen.findByLabelText('Nombre')
     await user.click(screen.getByText('Eliminación permanente'))
-    await user.click(
-      screen.getByRole('button', { name: 'Revisar eliminación' }),
-    )
+    const review = screen.getByRole('button', { name: 'Revisar eliminación' })
+    await user.click(review)
+    expect(
+      screen.getByRole('heading', { name: 'Confirmar eliminación' }),
+    ).toHaveFocus()
+    await user.keyboard('{Escape}')
+    expect(review).toHaveFocus()
+    await user.click(review)
     expect(screen.getByRole('button', { name: 'Confirmar' })).toBeDisabled()
     await user.type(
       screen.getByLabelText('Escribí Camisa Andar para confirmar'),
@@ -373,6 +416,26 @@ describe('management product UI', () => {
     expect(screen.getByTestId('location')).toHaveTextContent(
       '/gestion/productos/7',
     )
+  })
+  it('leaves the editor after deletion without refetching the deleted detail', async () => {
+    const user = userEvent.setup()
+    mocks.deleteManagementProduct.mockImplementation(async () => {
+      mocks.getManagementProduct.mockRejectedValue(new ApiError('Ausente', 404))
+    })
+    mount('/gestion/productos/7')
+    await screen.findByLabelText('Nombre')
+    await user.click(screen.getByText('Eliminación permanente'))
+    await user.click(
+      screen.getByRole('button', { name: 'Revisar eliminación' }),
+    )
+    await user.type(
+      screen.getByLabelText('Escribí Camisa Andar para confirmar'),
+      'Camisa Andar',
+    )
+    await user.click(screen.getByRole('button', { name: 'Confirmar' }))
+    await screen.findByText('No hay productos para mostrar')
+    expect(screen.getByTestId('location')).toHaveTextContent(/^\/gestion$/)
+    expect(mocks.getManagementProduct).toHaveBeenCalledTimes(1)
   })
   it('keeps URL filters and debounces search while resetting pagination', async () => {
     const user = userEvent.setup()
@@ -404,6 +467,55 @@ describe('management product UI', () => {
       }),
       expect.any(AbortSignal),
     )
-    expect(mocks.getProductVariantOptions).not.toHaveBeenCalled()
+    expect(mocks.getProductVariantOptions).toHaveBeenCalledWith(
+      token,
+      expect.any(AbortSignal),
+    )
+  })
+  it('loads variant filters, keeps unknown link IDs and resets the page on selection', async () => {
+    const user = userEvent.setup()
+    mount('/gestion?stock=low&color=999&page=3')
+    const color = await screen.findByRole('combobox', { name: 'Color' })
+    const size = screen.getByRole('combobox', { name: 'Talle' })
+    await screen.findByRole('option', { name: 'Azul' })
+    expect(color).toHaveValue('999')
+    expect(
+      screen.getByRole('option', { name: 'Color del enlace' }),
+    ).toBeInTheDocument()
+    await user.selectOptions(color, '42')
+    await user.selectOptions(size, '63')
+    expect(screen.getByTestId('location')).toHaveTextContent(
+      '/gestion?stock=low&color=42&size=63',
+    )
+    expect(mocks.listManagementProducts).toHaveBeenLastCalledWith(
+      token,
+      expect.objectContaining({
+        color: '42',
+        size: '63',
+        stock: 'low',
+        page: 1,
+      }),
+      expect.any(AbortSignal),
+    )
+  })
+  it('keeps the list usable when references fail and clears an active filter', async () => {
+    const user = userEvent.setup()
+    mocks.getProductVariantOptions.mockRejectedValueOnce(
+      new ApiError('Error', 503),
+    )
+    mount('/gestion?size=63')
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'No pudimos cargar colores y talles',
+    )
+    expect(screen.getByRole('combobox', { name: 'Talle' })).toBeDisabled()
+    await user.click(
+      screen.getByRole('button', { name: 'Quitar filtro de talle' }),
+    )
+    expect(screen.getByTestId('location')).toHaveTextContent(/^\/gestion$/)
+    await user.click(
+      screen.getByRole('button', { name: 'Reintentar colores y talles' }),
+    )
+    await screen.findByRole('option', { name: 'M' })
+    expect(screen.getByRole('combobox', { name: 'Talle' })).toBeEnabled()
   })
 })

@@ -246,4 +246,48 @@ describe('durable idempotent checkout attempts', () => {
       'uncertain',
     )
   })
+  it('preserves an uncertain 503 across reload and waits before retrying the same key', async () => {
+    const now = vi.spyOn(Date, 'now').mockReturnValue(1_800_000_000_000)
+    try {
+      const first = await load()
+      const attempt = first.prepareAttempt(11, payload, cart)
+      createOrder
+        .mockRejectedValueOnce(
+          new first.ApiError('Unavailable', 503, { retryAfterMs: 15_000 }),
+        )
+        .mockResolvedValueOnce(confirmed)
+      await first.submitAttempt(
+        token,
+        11,
+        first.useSession.getState().generation,
+      )
+      vi.resetModules()
+      const second = await load()
+      expect(
+        second.useCheckoutAttempts.getState().attempts['11'],
+      ).toMatchObject({
+        key: attempt.key,
+        status: 'uncertain',
+        retryAt: 1_800_000_015_000,
+      })
+      await second.submitAttempt(
+        token,
+        11,
+        second.useSession.getState().generation,
+      )
+      expect(createOrder).toHaveBeenCalledTimes(1)
+      now.mockReturnValue(1_800_000_015_000)
+      await second.submitAttempt(
+        token,
+        11,
+        second.useSession.getState().generation,
+      )
+      expect(createOrder).toHaveBeenLastCalledWith(token, payload, attempt.key)
+      expect(second.useCheckoutAttempts.getState().attempts['11'].status).toBe(
+        'confirmed',
+      )
+    } finally {
+      now.mockRestore()
+    }
+  })
 })

@@ -89,13 +89,28 @@ function Header() {
   )
   const location = useLocation()
   const close = () => setOpen(false)
+  function closeAndFocusMenu() {
+    close()
+    menuButton.current?.focus()
+  }
   return (
     <>
       <div className="top-line">
         <span>Ropa, zapatillas y accesorios. A tu manera.</span>
         <span className="top-line-right">Hecho para tu día a día</span>
       </div>
-      <header className="site-header">
+      <header
+        className="site-header"
+        onKeyDown={(event) => {
+          if (open && event.key === 'Escape') {
+            event.preventDefault()
+            closeAndFocusMenu()
+          }
+        }}
+        onBlur={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget)) close()
+        }}
+      >
         <Link
           to="/"
           className="brand"
@@ -130,15 +145,13 @@ function Header() {
           >
             <UserRound size={21} aria-hidden="true" />
           </Link>
-          <NavLink
-            to="/bolsa"
-            className="bag-link"
-            aria-label={`Bolsa, ${count} ${count === 1 ? 'artículo' : 'artículos'}`}
-            onClick={close}
-          >
+          <NavLink to="/bolsa" className="bag-link" onClick={close}>
             <ShoppingBag size={21} aria-hidden="true" />
             <span className="bag-label">Bolsa</span>
             <span className="bag-count">{count}</span>
+            <span className="sr-only">
+              {count === 1 ? 'artículo' : 'artículos'}
+            </span>
           </NavLink>
           <button
             ref={menuButton}
@@ -151,35 +164,31 @@ function Header() {
             {open ? <X size={23} /> : <Menu size={23} />}
           </button>
         </div>
-        {open && (
-          <nav
-            id="mobile-navigation"
-            className="mobile-nav"
-            aria-label="Navegación móvil"
-            onKeyDown={(event) => {
-              if (event.key === 'Escape') {
-                close()
-                menuButton.current?.focus()
-              }
-            }}
+        <nav
+          id="mobile-navigation"
+          className="mobile-nav"
+          aria-label="Navegación móvil"
+          hidden={!open}
+        >
+          <Link to="/" onClick={closeAndFocusMenu}>
+            Inicio
+          </Link>
+          <Link to="/catalogo" onClick={closeAndFocusMenu}>
+            Explorar catálogo
+          </Link>
+          <Link to="/catalogo?search=zapatillas" onClick={closeAndFocusMenu}>
+            Zapatillas
+          </Link>
+          <Link to="/bolsa" onClick={closeAndFocusMenu}>
+            Mi bolsa
+          </Link>
+          <Link
+            to={token ? '/cuenta' : '/ingresar'}
+            onClick={closeAndFocusMenu}
           >
-            <Link to="/" onClick={close}>
-              Inicio
-            </Link>
-            <Link to="/catalogo" onClick={close}>
-              Explorar catálogo
-            </Link>
-            <Link to="/catalogo?search=zapatillas" onClick={close}>
-              Zapatillas
-            </Link>
-            <Link to="/bolsa" onClick={close}>
-              Mi bolsa
-            </Link>
-            <Link to={token ? '/cuenta' : '/ingresar'} onClick={close}>
-              {token ? 'Mi cuenta' : 'Ingresar'}
-            </Link>
-          </nav>
-        )}
+            {token ? 'Mi cuenta' : 'Ingresar'}
+          </Link>
+        </nav>
       </header>
       {DEMO_MODE && (
         <div className="demo-notice" role="note">

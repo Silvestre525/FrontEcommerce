@@ -9,6 +9,7 @@ import {
 } from '../../lib/order-api'
 import { useCart, type CartItem } from '../cart/store'
 import { useSession } from '../auth/session'
+import { errorMessage } from '../../lib/account-api'
 import { checkoutPayloadSchema } from './schemas'
 
 export const ATTEMPT_STORAGE = 'andar:checkout:live:v1'
@@ -173,11 +174,15 @@ function definitelyRejected(error: unknown, recovering: boolean) {
   )
 }
 function failureText(error: unknown, rejected: boolean) {
-  if (error instanceof ApiError && error.status === 409 && rejected)
-    return error.message
-  return rejected
-    ? 'El servidor rechazó este intento. Revisá tu bolsa y los datos antes de preparar otra compra.'
-    : 'No pudimos conocer el resultado de la confirmación. Puede existir un pedido: conservamos la misma clave y el mismo contenido para recuperarlo sin duplicarlo.'
+  if (rejected) {
+    if (error instanceof ApiError && error.status === 409) return error.message
+    return errorMessage(error)
+  }
+  const recovery =
+    'No pudimos conocer el resultado de la confirmación. Puede existir un pedido: conservamos la misma clave y el mismo contenido para recuperarlo sin duplicarlo.'
+  return error instanceof ApiError && [429, 503].includes(error.status)
+    ? `${errorMessage(error)} ${recovery}`
+    : recovery
 }
 const inFlight = new Map<string, Promise<void>>()
 export async function submitAttempt(
@@ -234,10 +239,14 @@ export async function submitAttempt(
       }
     } catch (error) {
       const rejected = definitelyRejected(error, recovering)
+      const delay =
+        error instanceof ApiError && [429, 503].includes(error.status)
+          ? (error.retryAfterMs ?? (error.status === 429 ? 30_000 : null))
+          : null
       const retryAt =
-        error instanceof ApiError && error.status === 429
-          ? Date.now() + (error.retryAfterMs ?? 30_000)
-          : undefined
+        delay === null
+          ? undefined
+          : Math.min(Number.MAX_SAFE_INTEGER, Date.now() + delay)
       update({
         ...attempt,
         status: rejected ? 'rejected' : 'uncertain',

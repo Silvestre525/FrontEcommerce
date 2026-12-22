@@ -6,11 +6,7 @@ import { ProductImage } from '../../components/ProductImage'
 export function ProductCard({ product }: { product: Product }) {
   return (
     <article className="product-card">
-      <Link
-        className="product-photo"
-        to={`/producto/${product.id}`}
-        aria-label={`Ver ${product.name}, ${product.color_name}, talle ${product.size_name}`}
-      >
+      <Link className="product-photo" to={`/producto/${product.id}`}>
         <ProductImage
           key={product.img}
           src={product.img}

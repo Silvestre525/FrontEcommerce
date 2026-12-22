@@ -1294,7 +1294,12 @@ main:focus {
     display: flex;
   }
   .bag-label {
-    display: none;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
   .header-actions {
     gap: 10px;
@@ -1302,7 +1307,7 @@ main:focus {
   .bag-link {
     gap: 7px;
   }
-  .mobile-nav {
+  .mobile-nav:not([hidden]) {
     display: flex;
     position: absolute;
     top: 100%;

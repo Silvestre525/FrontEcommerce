@@ -64,7 +64,13 @@ export function useRequest() {
       if (controller.current === current) controller.current = null
     }
   }
-  return { run, busy, blocked: busy || cooling, error }
+  return {
+    run,
+    busy,
+    blocked: busy || cooling,
+    error,
+    clearError: () => setError(null),
+  }
 }
 
 export function applyFieldErrors<T extends FieldValues>(

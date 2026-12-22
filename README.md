@@ -104,9 +104,9 @@ Rutas: `/checkout`, `/pedidos` y `/pedidos/:id`. Desde la bolsa se accede al che
 
 Rutas: `/gestion`, `/gestion/productos/:id`, `/gestion/nuevo`, `/gestion/pedidos` y `/gestion/pedidos/:id`. El acceso está disponible en la cuenta de un administrador.
 
-- Productos con búsqueda, filtros, paginación, stock bajo y agotado.
+- Productos con búsqueda, paginación y filtros por estado, categoría, color, talle y existencias. Color y talle usan IDs de los catálogos administrativos y quedan guardados en la URL.
 - Edición multipart de nombre, precio, activo e imagen. Este formulario omite stock y relaciones; stock se cambia exclusivamente mediante `update_stock`. Categorías y proveedores se guardan desde un formulario separado mediante PATCH JSON al detalle del producto.
-- Ajustes y cambios de estado exigen confirmación, sin reintentos automáticos. Si su respuesta es incierta, se consultan datos actuales y se exige revisarlos antes de una operación nueva; la recuperación idempotente de stock/alternancia necesita ampliación del backend.
+- Los ajustes de stock y cambios de estado requieren confirmación y Django con el commit `8586418` o posterior. Si se pierde la respuesta, podés recuperar la misma operación con su clave desde la misma pestaña, incluso tras recargar e iniciar sesión con la misma cuenta. El editor consulta el producto tras recuperar para mostrar los valores actuales.
 - Borrado con confirmación por nombre y manejo de referencias protegidas; preferir desactivar.
 - Alta habilitada cuando ambos catálogos privados, GET `/api/color/` y GET `/api/size/`, son válidos, completos y no vacíos, y se seleccionan IDs existentes. Son listados paginados (`count`, `next`, `previous`, `results`) con opciones `{id, title}`. Tras reiniciar Django se verificaron 6 colores y 7 talles; son datos observados, no cantidades ni IDs fijos. Permisos verificados en vivo para ambos: anónimo `401`, administrador `200`, Visitante `403`.
 - El alta envía datos de venta, imagen opcional, stock inicial, color y talle; después navega al editor del producto creado para asignar categorías/proveedores. Si faltan catálogos, están vacíos o son incompatibles, el alta sigue bloqueada sin inventar opciones.
@@ -128,7 +128,7 @@ Esta integración del frontend no modifica endpoints, seeds, configuración ni m
 
 ## Validación
 
-**Última validación:** build, lint, formato y **544 pruebas unitarias/componentes** aprobados. En Chrome: **48 escenarios comerciales**, **40 de cuentas**, **16 de tienda demo** y **6 de lectura contra Django real** aprobados. Las suites comerciales, de cuentas y de tienda cubren 320, 390, 768 y 1440 px; se revisaron capturas del editor de relaciones en móvil y escritorio. Las mutaciones se interceptan: no se crearon productos/pedidos ni se modificó inventario real.
+**Última validación:** build, lint, formato y 550 pruebas unitarias y de componentes. En Chrome pasaron 52 escenarios de comercio y 6 de lectura contra Django en el puerto 8000 con un worker. Se validó la recuperación de stock y activación tras perder la respuesta en Django `8586418`, con una base temporal y datos sintéticos. El registro en ODD conserva los resultados de cada entrega.
 
 Backend: **98 tests aislados sobre SQLite** aprobados durante la verificación de estos contratos; permisos live de colores/talles y arrays reales del detalle privado comprobados. Esto no sustituye una prueba transaccional completa de la UI contra Django con datos de prueba autorizados.
 
@@ -157,7 +157,7 @@ PLAYWRIGHT_CHANNEL=chrome npm run test:live
 
 En PowerShell, configurar la variable de entorno `PLAYWRIGHT_CHANNEL` con valor `chrome` antes de ejecutar los scripts. `test:live` necesita Django levantado; usa puerto 5174, consulta sólo endpoints públicos y no crea ni borra datos. La suite demo usa puerto 5173. `test:auth` usa puerto 5175 y `test:commerce` puerto 5176; ambas usan respuestas API interceptadas y datos sintéticos, sin tocar cuentas, pedidos ni stock en Django. Se usan dos workers por defecto para limitar consumo de recursos. Ejecutar las suites de navegador de forma secuencial y detener antes cualquier Vite del mismo proyecto: Vite 8 impide procesos de desarrollo simultáneos incluso si usan puertos diferentes.
 
-Los tests de tienda y API real son de lectura y carrito local. Cuenta y comercio interceptan las mutaciones: prueban compra, replay, red cortada, precios, cancelación, gestión y pagos manuales sin crear operaciones reales. La validación transaccional completa contra Django requiere datos y cuentas de prueba autorizados. Las capturas y resultados se generan en `test-results`, excluido de Git.
+Los tests de tienda y API real son de lectura y carrito local. Cuenta y comercio interceptan las mutaciones: prueban compra, replay, red cortada, precios, cancelación, gestión y pagos manuales sin crear operaciones reales. La validación transaccional registrada en ODD se ejecutó por separado contra Django con una base temporal y datos sintéticos. Las capturas y resultados se generan en `test-results`, excluido de Git.
 
 ## Build y despliegue
 
@@ -168,12 +168,21 @@ npm run preview
 
 `preview` publica el build en `http://127.0.0.1:4173`; no es un servidor de producción. Para datos reales en preview/producción usar `VITE_API_BASE_URL` absoluta al compilar o configurar un reverse proxy propio para `/api` y `/media`: el proxy `server` de Vite es únicamente de desarrollo.
 
-- Servir `dist` por HTTPS.
-- Configurar fallback a `index.html` para rutas de la SPA, sin interceptar API ni media.
-- Si frontend y API tienen orígenes diferentes, configurar `CORS_ALLOWED_ORIGINS` explícitos en Django.
-- Servir imágenes reales desde almacenamiento/servidor adecuado, no Django en producción.
-- Para los flujos de correo, alinear `FRONTEND_URL` con el origen real del frontend (el backend usa puerto 3000 por defecto en desarrollo).
-- Conservar `Referrer-Policy: no-referrer`, añadir cabeceras de seguridad apropiadas en el servidor y no incorporar analytics ni registrar URLs completas en páginas con tokens de correo. Redactar también query strings sensibles en logs del servidor/proxy.
+Publicar el frontend por HTTPS. La configuración de mismo origen usa `VITE_API_BASE_URL=/api` en el build y distribuye las solicitudes así:
+
+| Ruta               | Destino                                                                                      |
+| ------------------ | -------------------------------------------------------------------------------------------- |
+| `/api/`            | Proxy inverso hacia Django. Preservar el host público y las respuestas HTTP del backend.     |
+| `/media/`          | Servidor de archivos o almacenamiento de imágenes. Una ruta inexistente debe devolver `404`. |
+| `/assets/`         | Archivos compilados de `dist/assets`. Servir los existentes y devolver `404` para los demás. |
+| Rutas del frontend | Servir archivos existentes de `dist` y devolver `index.html` para rutas del router.          |
+
+- Si la API usa otro origen, compilar con su URL HTTPS terminada en `/api`, definir los orígenes explícitos en `CORS_ALLOWED_ORIGINS` y permitir `Authorization`, `Content-Type` e `Idempotency-Key`. Exponer `Retry-After` para que el navegador pueda leer el plazo del servidor. Servir imágenes desde una URL HTTPS accesible al navegador.
+- Configurar `FRONTEND_URL` con el origen público del frontend. Los enlaces deben abrir directamente `/password-reset/confirm/` y `/email-verification/confirm/` conservando los parámetros hasta que la aplicación los lea.
+- En el proxy, conservar `Referrer-Policy: no-referrer` y `X-Content-Type-Options: nosniff`. Excluir consultas con tokens, encabezados de autorización y cuerpos de autenticación de los registros. Ejecutar `manage.py check --deploy` con los ajustes del entorno de destino.
+- Validar en el dominio de destino un acceso directo a un producto, ambos enlaces de correo, un JSON de API y los `404` de API, media y assets. El build se probó detrás de Apache local, con SMTP local para los dos correos. Quedan pendientes el dominio, TLS y la entrega con el proveedor de destino.
+
+[Documentación de Apache sobre proxy inverso](https://httpd.apache.org/docs/2.4/mod/mod_proxy.html) · [Fallback de rutas en Apache](https://httpd.apache.org/docs/2.4/mod/mod_dir.html#fallbackresource) · [Guía de despliegue de Django](https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/)
 
 Las fotografías editoriales y del modo demo son referencias remotas de Unsplash, no material comercial verificado ni necesariamente imágenes exactas de los artículos. Cargarlas envía solicitudes a `images.unsplash.com`. Reemplazarlas por fotografías autorizadas de marca antes de publicar. Las fuentes se sirven localmente.
 

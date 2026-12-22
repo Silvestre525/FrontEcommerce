@@ -34,9 +34,20 @@ function useRetryReady(timestamp: number | undefined) {
   )
   useEffect(() => {
     if (!timestamp) return
-    const timer = window.setTimeout(
-      () => setReady(true),
-      Math.min(Math.max(0, timestamp - Date.now()), 2147483647),
+    const deadline = timestamp
+    let timer: number
+    function checkDeadline() {
+      const remaining = deadline - Date.now()
+      if (remaining > 0)
+        timer = window.setTimeout(
+          checkDeadline,
+          Math.min(remaining, 2147483647),
+        )
+      else setReady(true)
+    }
+    timer = window.setTimeout(
+      checkDeadline,
+      Math.min(Math.max(0, deadline - Date.now()), 2147483647),
     )
     return () => window.clearTimeout(timer)
   }, [timestamp])
@@ -108,6 +119,11 @@ function AttemptPanel({ userId }: { userId: number }) {
             {attempt.error ||
               'Podés permanecer acá o navegar por la tienda. No vuelvas a iniciar otra compra: el intento queda guardado en esta pestaña.'}
           </p>
+          {!ready && (
+            <p className="checkout-safety-note" role="status">
+              Esperá el plazo indicado por el servidor antes de continuar.
+            </p>
+          )}
           <ul className="checkout-frozen-lines">
             {attempt.cart.map((line) => (
               <li key={line.product.id}>
@@ -297,6 +313,7 @@ export function CheckoutPage() {
   const canConfirm =
     available &&
     approved &&
+    review.isSuccess &&
     !review.isFetching &&
     items.length <= 100 &&
     !task.blocked &&

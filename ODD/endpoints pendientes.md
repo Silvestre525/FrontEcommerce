@@ -1,14 +1,14 @@
 # Endpoints pendientes para el frontend
 
-Este documento distingue contratos **implementados e integrados** de ampliaciones **pendientes**. Los catálogos de la prioridad 1 y los IDs del detalle de la prioridad 2 ya están implementados en `ecommerce`, con tests y OpenAPI, y consumidos por el frontend. Tras reiniciar el backend local están activos; otros entornos deben desplegar esa versión y reiniciar/reconstruir según corresponda. **No todos los pendientes están resueltos:** la idempotencia de stock/alternancia y las propuestas opcionales continúan pendientes. La integración modifica el frontend, no desarrolla ni modifica endpoints del backend.
+La instancia de integración en el puerto 8000 quedó actualizada a `569b617`, que incluye `4446b42`. Desde el frontend se comprobó que Swagger y el chequeo de disponibilidad responden, ambos catálogos devuelven `401` sin sesión y OpenAPI publica los dos GET y los arrays de relaciones. Esa verificación cierra el bloqueo observado en la revisión local anterior `6106b51`.
 
-**Validación:** 98 tests de backend aislados sobre SQLite aprobados durante la verificación; permisos live de ambos catálogos comprobados (anónimo `401`, administrador `200`, Visitante `403`) y arrays reales comprobados en el detalle privado. Se observaron 6 colores y 7 talles, no cantidades fijas del contrato. Frontend: build, lint, formato y 544 pruebas unitarias/componentes aprobados; navegador Chrome con 48 escenarios comerciales, 40 de cuentas, 16 de tienda demo y 6 de lectura contra Django aprobados. Las escrituras se simularon, sin cambiar productos, pedidos ni stock reales: no equivale a validar todas las mutaciones comerciales contra Django.
+El equipo de backend informó 99 pruebas aprobadas de catálogos, relaciones y esquema. También verificó en vivo listados paginados con 6 colores y 7 talles en la base demo, permisos de Administrador y Visitante, rechazo de escrituras con `405` y lectura del detalle privado con ambos arrays. Las cantidades corresponden a esa base demo. Las escrituras de alta y relaciones se habían verificado en Django aislado con datos sintéticos. La idempotencia de stock y activación está disponible desde `8586418`.
 
-## Prioridad 1 — catálogos para alta de variantes (resuelta e integrada)
+## Prioridad 1 — catálogos para alta de variantes (integrada desde `4446b42`)
 
 ### GET `/api/color/` — catálogo de colores
 
-**Estado:** implementado, activo tras reiniciar el backend local e integrado en el alta. Se observaron 6 colores. Es un listado privado de API: no es una ruta pública ni habilita escrituras.
+**Estado:** integrado desde `4446b42` en el alta y el filtro administrativo.
 
 **Permisos implementados:** usuario autenticado del grupo `Administrador`. Sólo lectura; no crear ni modificar colores desde este endpoint. `401` sin autenticación, `403` sin ese grupo y `405` para métodos de escritura con un administrador.
 
@@ -28,13 +28,13 @@ Este documento distingue contratos **implementados e integrados** de ampliacione
 
 IDs y colores de este ejemplo son ilustrativos, no identificadores garantizados de la base.
 
-**Pantalla integrada:** `/gestion/nuevo`, selector de color. El contrato también permite un selector de filtro en gestión, pero eso no implica que dicho selector ya esté implementado.
+**Pantallas integradas:** `/gestion/nuevo` carga el selector de color para el alta; `/gestion` aplica el filtro de color mediante el ID.
 
 **Comportamiento actual:** `getProductVariantOptions` en `src/lib/admin-api.ts` carga ambos catálogos paginados y valida `{id, title}`, IDs y completitud. Construye las peticiones de página dentro de la API configurada: no sigue enlaces de paginación del servidor con el token. El alta queda habilitada con ambos catálogos válidos, completos y no vacíos, y opciones reales seleccionadas. Si una ruta no está disponible, el contrato es incompatible o faltan opciones, informa el bloqueo; no usa IDs fijos, escritura manual de IDs ni opciones ficticias.
 
 ### GET `/api/size/` — catálogo de talles
 
-**Estado:** implementado, activo tras reiniciar el backend local e integrado en el alta; se observaron 7 talles. Listado privado de API, sin rutas de detalle ni escritura.
+**Estado:** integrado desde `4446b42` en el alta y el filtro administrativo.
 
 **Permisos y paginación implementados:** los mismos que para colores. `page_size` es 20 por defecto y se limita a 100; se admite `search` por título. Orden fijo por `title`, `id`, no por el valor numérico del talle.
 
@@ -51,7 +51,7 @@ IDs y colores de este ejemplo son ilustrativos, no identificadores garantizados 
 }
 ```
 
-**Pantalla dependiente:** `/gestion/nuevo`, selector de talle de ropa o calzado. No interpretar ni transformar números de talle: mostrar el título definido por el backend.
+**Pantallas integradas:** `/gestion/nuevo` muestra los títulos de talle tal como llegan de Django; `/gestion` filtra por el ID de la opción.
 
 **Criterios compartidos cubiertos por tests de backend:**
 
@@ -62,11 +62,11 @@ IDs y colores de este ejemplo son ilustrativos, no identificadores garantizados 
 - Mantener el contrato `{id, title}` o coordinar el cambio con `src/lib/admin-api.ts`.
 - El usuario debe poder crear una variante con IDs reales obtenidos de estas consultas.
 
-## Prioridad 2 — editar relaciones sin inferencias por nombre (resuelta e integrada)
+## Prioridad 2 — editar relaciones sin inferencias por nombre (integrada desde `4446b42`)
 
 ### Ampliar GET `/api/product/{id}/`
 
-**Estado:** implementado en el detalle privado. Se conservan `categories` y `suppliers` como cadenas y se agregan IDs reales, sin inferirlos por nombre ni exigir nombres únicos.
+**Estado:** el editor usa los IDs reales del detalle privado y conserva `categories` y `suppliers` como cadenas. La instancia del puerto 8000 publica ambos arrays en OpenAPI. Si una versión anterior los omite, el editor bloquea la relación correspondiente.
 
 **Ampliación compatible implementada:** `category_ids` y `supplier_ids` son arrays de enteros de sólo lectura; cuando no hay relaciones se devuelven `[]`. Los campos anteriores se mantienen para no romper consumidores y sus cadenas no se deben interpretar como nombres garantizados.
 
@@ -99,13 +99,19 @@ IDs y colores de este ejemplo son ilustrativos, no identificadores garantizados 
 - Ante red cortada, timeout, error de servidor o respuesta de éxito incompatible, el resultado puede ser incierto: se bloquea el editor y se exige recargar el producto y descartar la selección local antes de preparar otra escritura. No se repite el PATCH automáticamente.
 - El alta de la UI envía datos de venta, imagen opcional, stock inicial, color y talle; al confirmarse navega al editor del producto creado para asignar categorías/proveedores desde este formulario separado. No exige escribir IDs manualmente.
 
-## Prioridad 3 — idempotencia de ajustes de stock y activación (pendiente)
+## Pendientes para coordinar con backend
 
-**Endpoints existentes afectados:** PATCH `/api/product/{id}/update_stock/` y PATCH `/api/product/{id}/toggle_status/`.
+- [ ] **Filtros públicos por color y talle.** Acordar un contrato público que devuelva IDs y títulos de variantes vendibles y permita filtrar el catálogo por esos IDs. Verificar que los filtros se puedan combinar con búsqueda, categoría y paginación. La tienda conserva la búsqueda por texto mientras se define el contrato.
+- [ ] **Correo en el entorno de destino.** Configurar `FRONTEND_URL` con el origen público y el proveedor SMTP. Verificar entrega, apertura del enlace y confirmación de los flujos de recuperación de contraseña y verificación de correo. Ambos flujos ya pasaron con un buzón SMTP local aislado.
+- [ ] **CORS del entorno de destino, si API y frontend usan orígenes distintos.** Configurar `CORS_ALLOWED_ORIGINS` con el origen del frontend. Verificar desde ese origen el preflight con `Idempotency-Key` y la lectura de `Retry-After` e `Idempotency-Replayed`. Django ya admite esos encabezados desde `8586418`.
 
-Actualmente sumar stock o alternar activo no garantiza replay seguro si se pierde la respuesta. Propuesta: aceptar `Idempotency-Key`, guardar una huella por actor/producto/acción y devolver el mismo resultado para el mismo contenido; rechazar una clave reutilizada con otros datos. Debe ser transaccional y probado bajo concurrencia, no una deduplicación temporal sólo en memoria.
+## Prioridad 3 — idempotencia de ajustes de stock y activación (integrada desde `8586418`)
 
-**Comportamiento actual del frontend:** sin reintentos automáticos. Ante un resultado incierto se consulta el producto, se bloquean las acciones de esa pantalla y se exige revisar los datos antes de preparar una operación nueva. No se promete recuperar una mutación de stock sin duplicarla hasta que exista soporte de idempotencia del servidor.
+- PATCH `/api/product/{id}/update_stock/` conserva exactamente `{action, quantity}` al recuperar. PATCH `/api/product/{id}/toggle_status/` envía `{}`. El frontend genera y guarda una `Idempotency-Key` por operación confirmada antes del primer PATCH.
+- Django comprueba la clave por administrador, producto y acción. Devuelve `Idempotency-Replayed: true` y el resultado original cuando se repite una operación exitosa. Una clave de ajuste reutilizada con otros datos devuelve `409`.
+- El editor guarda exclusivamente la clave y los datos de la operación en `sessionStorage`, bajo el ID de la cuenta y del producto. Ante una respuesta incierta ofrece recuperar manualmente el mismo intento, incluso tras volver a iniciar sesión en la misma pestaña. Bloquea otras ediciones del producto mientras haya una operación por recuperar.
+- Tras recuperar, consulta el producto para mostrar el stock y estado vigentes. Una respuesta de replay puede contener valores históricos. Ante un `409`, consulta el estado antes de habilitar una operación nueva.
+- Se necesitan estos contratos para la recuperación segura. La instancia del puerto 8000 ya publica ambos encabezados de entrada en OpenAPI. En `8586418` también quedó documentado el `409` de borrado por movimientos de stock inicial, incluso sin pedidos.
 
 ## Opcionales — no bloquean el circuito comercial actual
 

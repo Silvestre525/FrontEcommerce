@@ -6,13 +6,11 @@ import {
   createManagementProduct,
   deleteManagementProduct,
   getManagementProduct,
-  getProductVariantOptions,
   toggleManagementProduct,
   updateManagementProduct,
   validateProductImage,
   type ProductDetail,
   type ProductFields,
-  type ProductActionResult,
 } from '../../lib/admin-api'
 import { ApiError } from '../../lib/catalog'
 import { normalizeFieldErrors } from '../../lib/account-api'
@@ -21,6 +19,12 @@ import { useProfile } from '../auth/useProfile'
 import { useSession } from '../auth/session'
 import { useRequest } from '../auth/useRequest'
 import { ProductRelationsEditor } from './ProductRelationsEditor'
+import { useVariantOptions } from './useVariantOptions'
+import {
+  readProductMutation,
+  writeProductMutation,
+  type ProductMutationAttempt,
+} from './productMutationAttempt'
 
 function ManagementRequestError({ error }: { error: unknown }) {
   if (error instanceof Error && !(error instanceof ApiError))
@@ -52,14 +56,7 @@ function EditorSession({ id }: { id?: string }) {
     retry: false,
     gcTime: 0,
   })
-  const options = useQuery({
-    queryKey: ['private', 'management', generation, 'variant-options'],
-    queryFn: ({ signal }) => getProductVariantOptions(token!, signal),
-    enabled: allowed && !id,
-    retry: false,
-    staleTime: 60_000,
-    gcTime: 0,
-  })
+  const options = useVariantOptions(token, generation, allowed && !id)
   if (id && !validId)
     return (
       <div className="management-empty">
@@ -112,7 +109,7 @@ function ProductForm({
   product?: ProductDetail
   token: string
   generation: number
-  options?: Awaited<ReturnType<typeof getProductVariantOptions>>
+  options: ReturnType<typeof useVariantOptions>['data']
   optionsError: unknown
   optionsPending: boolean
   retryOptions: () => void
@@ -140,12 +137,34 @@ function ProductForm({
   const [imageError, setImageError] = useState<unknown>(null)
   const [validationError, setValidationError] = useState<unknown>(null)
   const [notice, setNotice] = useState('')
-  const [uncertainMutation, setUncertainMutation] = useState(false)
+  const userId = useSession((state) => state.userId)
+  const [initialMutation] = useState(() =>
+    userId && product
+      ? readProductMutation(userId, product.id)
+      : { attempt: null, error: '' },
+  )
+  const [pendingMutation, setPendingMutation] = useState(
+    initialMutation.attempt,
+  )
+  const recoveryTitle = useRef<HTMLHeadingElement>(null)
+  useEffect(() => {
+    if (pendingMutation) recoveryTitle.current?.focus()
+  }, [pendingMutation])
   const [action, setAction] = useState<'add' | 'reduce'>('add')
   const [quantity, setQuantity] = useState('')
   const [confirmation, setConfirmation] = useState<
     'stock' | 'toggle' | 'delete' | null
   >(null)
+  const confirmationTitle = useRef<HTMLHeadingElement>(null)
+  const confirmationTrigger = useRef<HTMLButtonElement | null>(null)
+  useEffect(() => {
+    if (confirmation) {
+      confirmationTitle.current?.focus()
+    } else {
+      confirmationTrigger.current?.focus()
+      confirmationTrigger.current = null
+    }
+  }, [confirmation])
   const [deleteName, setDeleteName] = useState('')
   const fieldErrors =
     task.error instanceof ApiError
@@ -160,7 +179,7 @@ function ProductForm({
     useSession.getState().generation === generation &&
     useSession.getState().token === token
 
-  async function refresh(updated?: ProductDetail) {
+  async function refresh(updated?: ProductDetail | null) {
     if (!current()) return
     const key = ['private', 'management', generation, 'product', updated?.id]
     if (updated) {
@@ -171,11 +190,28 @@ function ProductForm({
     if (!current()) return
     await Promise.all([
       client.invalidateQueries({
-        queryKey: ['private', 'management', generation],
+        queryKey:
+          updated === null
+            ? ['private', 'management', generation, 'products']
+            : ['private', 'management', generation],
       }),
       client.invalidateQueries({ queryKey: ['catalog'] }),
       client.invalidateQueries({ queryKey: ['product'] }),
     ])
+  }
+  async function refreshAfterMutation(productId: number) {
+    // A replay returns the original snapshot, which may be older than the product.
+    await refresh()
+    if (!current()) return
+    const latest = client.getQueryData<ProductDetail>([
+      'private',
+      'management',
+      generation,
+      'product',
+      productId,
+    ])
+    if (latest)
+      setFields((previous) => ({ ...previous, is_active: latest.is_active }))
   }
   function positiveInteger(value: string, minimum: number) {
     if (
@@ -195,7 +231,7 @@ function ProductForm({
     event.preventDefault()
     if (
       task.blocked ||
-      uncertainMutation ||
+      pendingMutation ||
       !current() ||
       imageError ||
       (creating && (!catalogsReady || !variantsSelected))
@@ -234,88 +270,152 @@ function ProductForm({
     if (creating && current())
       navigate(`/gestion/productos/${result.data.id}`, { replace: true })
   }
+  async function runProductMutation(recovery?: ProductMutationAttempt) {
+    if (
+      !product ||
+      !userId ||
+      initialMutation.error ||
+      task.blocked ||
+      !current()
+    )
+      return
+
+    const productId = product.id
+    setValidationError(null)
+    setNotice('')
+    const result = await task.run(async (signal) => {
+      const attempt: ProductMutationAttempt =
+        recovery ??
+        (confirmation === 'toggle'
+          ? { kind: 'toggle', key: crypto.randomUUID() }
+          : {
+              kind: 'stock',
+              key: crypto.randomUUID(),
+              action,
+              quantity: positiveInteger(quantity, 1),
+            })
+      if (
+        !recovery &&
+        attempt.kind === 'stock' &&
+        attempt.action === 'reduce' &&
+        attempt.quantity > product.stock
+      )
+        throw new Error('No podés retirar más unidades que el stock actual.')
+
+      if (!recovery) {
+        writeProductMutation(userId, productId, attempt)
+        setPendingMutation(attempt)
+      }
+
+      let message: string
+      try {
+        if (attempt.kind === 'toggle') {
+          await toggleManagementProduct(token, productId, signal, attempt.key)
+          message = 'Cambio de estado confirmado.'
+        } else {
+          const updated = await adjustManagementStock(
+            token,
+            productId,
+            attempt.action,
+            attempt.quantity,
+            signal,
+            attempt.key,
+          )
+          message = `Ajuste confirmado. Stock al aplicar la operación: ${updated.previous_stock} → ${updated.current_stock}.`
+        }
+      } catch (error) {
+        if (
+          error instanceof ApiError &&
+          (error.status === 409 ||
+            (!recovery &&
+              [400, 403, 404, 405, 422, 429].includes(error.status)))
+        ) {
+          if (error.status === 409) await refreshAfterMutation(productId)
+          writeProductMutation(userId, productId, null)
+          if (current()) {
+            setPendingMutation(null)
+            if (error.status === 409) {
+              setConfirmation(null)
+              setQuantity('')
+              setValidationError(
+                new Error(
+                  'La clave de esta operación ya se usó con otros datos. Revisá el estado y el stock actuales antes de confirmar una operación nueva.',
+                ),
+              )
+            }
+          }
+        }
+        throw error
+      }
+      writeProductMutation(userId, productId, null)
+      await refreshAfterMutation(productId)
+      return message
+    })
+    if (!current()) return
+    if (result.ok) {
+      setPendingMutation(null)
+      setConfirmation(null)
+      setQuantity('')
+      setNotice(result.data)
+    }
+  }
+
   async function confirmAction() {
     if (
       !product ||
       !confirmation ||
       task.blocked ||
-      uncertainMutation ||
+      pendingMutation ||
       !current()
     )
       return
-    setValidationError(null)
+    if (confirmation !== 'delete') {
+      await runProductMutation()
+      return
+    }
     setNotice('')
-    const selectedAction = confirmation
-    const result = await task.run(
-      async (signal): Promise<ProductActionResult | null> => {
-        if (selectedAction === 'delete') {
-          if (deleteName !== product.name)
-            throw new Error(
-              'Escribí el nombre exacto del producto para eliminarlo.',
-            )
-          await deleteManagementProduct(token, product.id, signal)
-          return null
-        }
-        if (selectedAction === 'toggle')
-          return toggleManagementProduct(token, product.id, signal)
-        const amount = positiveInteger(quantity, 1)
-        if (action === 'reduce' && amount > product.stock)
-          throw new Error('No podés retirar más unidades que el stock actual.')
-        const result = await adjustManagementStock(
-          token,
-          product.id,
-          action,
-          amount,
-          signal,
+    setValidationError(null)
+    const result = await task.run(async (signal) => {
+      if (deleteName !== product.name)
+        throw new Error(
+          'Escribí el nombre exacto del producto para eliminarlo.',
         )
-        return {
-          ...result,
-          message: `${result.message} Stock: ${result.previous_stock} → ${result.current_stock}.`,
-        }
-      },
-    )
-    if (!current()) return
-    if (!result.ok) {
-      const error = result.error
-      if (
-        (selectedAction === 'stock' || selectedAction === 'toggle') &&
-        error instanceof ApiError &&
-        (error.status === 0 ||
-          error.status === 408 ||
-          error.status >= 500 ||
-          (error.status >= 200 && error.status < 300))
-      ) {
-        setUncertainMutation(true)
-        setConfirmation(null)
-        setQuantity('')
-        await refresh()
-      }
-      return
-    }
+      await deleteManagementProduct(token, product.id, signal)
+    })
+    if (!current() || !result.ok) return
     setConfirmation(null)
-    if (!result.data) {
-      await refresh()
-      if (current()) navigate('/gestion', { replace: true })
-      return
-    }
-    if (selectedAction === 'toggle')
-      setFields((previous) => ({
-        ...previous,
-        is_active: result.data!.product.is_active,
-      }))
-    if (selectedAction === 'stock') setQuantity('')
-    setNotice(result.data.message)
-    await refresh(result.data.product)
+    // The deleted detail will return 404. Refresh the lists while leaving it.
+    void refresh(null)
+    navigate('/gestion', { replace: true })
   }
+  function reviewAction(
+    selected: NonNullable<typeof confirmation>,
+    trigger: HTMLButtonElement | null,
+  ) {
+    confirmationTrigger.current = trigger
+    task.clearError()
+    setConfirmation(selected)
+  }
+
+  function dismissConfirmation() {
+    task.clearError()
+    setConfirmation(null)
+  }
+
   function reviewStock(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!product || task.blocked || uncertainMutation) return
+    if (!product || task.blocked || pendingMutation) return
     try {
       const amount = positiveInteger(quantity, 1)
       if (action === 'reduce' && amount > product.stock)
         throw new Error('No podés retirar más unidades que el stock actual.')
       setValidationError(null)
-      setConfirmation('stock')
+      reviewAction(
+        'stock',
+        event.currentTarget.querySelector<HTMLButtonElement>(
+          'button[type="submit"]',
+        ),
+      )
     } catch (error) {
       setValidationError(error)
     }
@@ -348,37 +448,47 @@ function ProductForm({
         </p>
       )}
       <ManagementRequestError error={validationError} />
-      <ManagementRequestError error={task.error} />
-      {task.error instanceof ApiError && task.error.status === 409 && (
+      {!confirmation && !pendingMutation && (
+        <ManagementRequestError error={task.error} />
+      )}
+      {initialMutation.error && (
         <p className="management-notice" role="alert">
-          El producto tiene referencias protegidas. Desactivalo para conservar
-          su historial.
+          {initialMutation.error}
         </p>
       )}
-      {uncertainMutation && (
-        <div className="management-notice" role="alert">
+      {pendingMutation && (
+        <section
+          className="management-panel management-confirmation"
+          aria-labelledby="pending-product-operation"
+        >
+          <h3 id="pending-product-operation" ref={recoveryTitle} tabIndex={-1}>
+            Operación guardada
+          </h3>
           <p>
-            El ajuste o cambio de estado pudo haberse aplicado. Consultamos los
-            datos del servidor: revisá existencias y estado antes de iniciar
-            otra operación. No repetiremos la acción automáticamente.
+            {pendingMutation.kind === 'stock'
+              ? `${pendingMutation.action === 'add' ? 'Agregar' : 'Retirar'} ${pendingMutation.quantity} unidades.`
+              : 'Cambiar el estado del producto.'}
           </p>
+          <p>
+            {task.busy
+              ? 'Consultando el resultado de la operación…'
+              : 'Confirmá la recuperación para enviar la misma clave y los mismos datos.'}
+          </p>
+          <p>
+            El stock y el estado corresponden a la última consulta del producto.
+          </p>
+          <ManagementRequestError error={task.error} />
           <button
-            className="management-button"
+            className="management-button management-primary"
             type="button"
-            onClick={() => {
-              if (product)
-                setFields((previous) => ({
-                  ...previous,
-                  is_active: product.is_active,
-                }))
-              setUncertainMutation(false)
-            }}
+            disabled={task.blocked}
+            onClick={() => void runProductMutation(pendingMutation)}
           >
-            Revisé los datos; habilitar una operación nueva
+            Recuperar la misma operación
           </button>
-        </div>
+        </section>
       )}
-      <div className="management-editor-grid" inert={uncertainMutation}>
+      <div className="management-editor-grid" inert={!!pendingMutation}>
         <div className="management-editor-main">
           <form
             className="management-panel management-form"
@@ -643,7 +753,14 @@ function ProductForm({
                 onSubmit={reviewStock}
                 aria-label="Ajustar stock"
               >
-                <fieldset disabled={task.blocked || confirmation !== null}>
+                <fieldset
+                  disabled={
+                    task.blocked ||
+                    confirmation !== null ||
+                    !userId ||
+                    !!initialMutation.error
+                  }
+                >
                   <label>
                     Movimiento
                     <select
@@ -689,8 +806,13 @@ function ProductForm({
               </p>
               <button
                 className="management-button"
-                disabled={task.blocked || confirmation !== null}
-                onClick={() => setConfirmation('toggle')}
+                disabled={
+                  task.blocked ||
+                  confirmation !== null ||
+                  !userId ||
+                  !!initialMutation.error
+                }
+                onClick={(event) => reviewAction('toggle', event.currentTarget)}
               >
                 {product.is_active ? 'Desactivar producto' : 'Activar producto'}
               </button>
@@ -698,27 +820,33 @@ function ProductForm({
             <details className="management-panel management-danger">
               <summary>Eliminación permanente</summary>
               <p>
-                Preferí desactivar. El borrado no se puede deshacer y puede
-                estar bloqueado si existen referencias.
+                Preferí desactivar. El borrado es permanente y puede estar
+                bloqueado si hay movimientos de stock o pedidos asociados.
               </p>
               <button
                 className="management-button"
                 disabled={task.blocked || confirmation !== null}
-                onClick={() => {
+                onClick={(event) => {
                   setDeleteName('')
-                  setConfirmation('delete')
+                  reviewAction('delete', event.currentTarget)
                 }}
               >
                 Revisar eliminación
               </button>
             </details>
-            {confirmation && (
+            {confirmation && !pendingMutation && (
               <section
                 className="management-panel management-confirmation"
                 role="region"
                 aria-label="Confirmar operación"
+                onKeyDown={(event) => {
+                  if (event.key === 'Escape' && !task.blocked) {
+                    event.preventDefault()
+                    dismissConfirmation()
+                  }
+                }}
               >
-                <h3>
+                <h3 ref={confirmationTitle} tabIndex={-1}>
                   {confirmation === 'stock'
                     ? 'Confirmar ajuste de stock'
                     : confirmation === 'toggle'
@@ -742,6 +870,16 @@ function ProductForm({
                     onChange={(event) => setDeleteName(event.target.value)}
                   />
                 )}
+                {confirmation === 'delete' &&
+                task.error instanceof ApiError &&
+                task.error.status === 409 ? (
+                  <p className="management-notice" role="alert">
+                    El producto tiene referencias protegidas. Desactivalo para
+                    conservar su historial.
+                  </p>
+                ) : (
+                  <ManagementRequestError error={task.error} />
+                )}
                 <div className="management-actions">
                   <button
                     className="management-button management-primary"
@@ -756,7 +894,7 @@ function ProductForm({
                   <button
                     className="management-button"
                     disabled={task.blocked}
-                    onClick={() => setConfirmation(null)}
+                    onClick={dismissConfirmation}
                   >
                     Cancelar
                   </button>

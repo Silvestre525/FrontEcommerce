@@ -19,19 +19,19 @@ El diseño seguirá la skill `frontend-design` instalada en `.agents/skills/fron
 
 ## Estado actual
 
-| Etapa                   | Estado                                                                                                                                                         |
-| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Análisis inicial        | Contratos públicos revisados y validados en ejecución; resto del backend pendiente                                                                             |
-| Guía de trabajo         | Creada                                                                                                                                                         |
-| Identidad y diseño      | Propuesta implementada: Andar, nombre provisional; identidad final pendiente                                                                                   |
-| Base React + Vite       | Implementada y validada                                                                                                                                        |
-| Integración con API     | API pública conectada; mutaciones comerciales validadas con fixtures, integración comercial real pendiente                                                     |
-| Tienda y cuenta         | Tienda y cuenta implementadas; autenticación/correo validados con API simulada, prueba con cuenta/SMTP reales pendiente                                        |
-| Checkout y pedidos      | Implementados; compra, recuperación y cancelación probadas con API simulada                                                                                    |
-| Panel administrativo    | Alta con catálogos reales y editor de relaciones por IDs integrados; stock/pedidos disponibles; validación transaccional real pendiente                        |
-| Validación y despliegue | Build/lint/formato y 544 tests aprobados; Chrome: 48 comercio, 40 cuenta, 16 tienda y 6 lectura real. Backend: 98 tests SQLite aprobados; despliegue pendiente |
+| Etapa                   | Estado                                                                                                                 |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Análisis inicial        | Contratos públicos y circuito transaccional verificados contra Django aislado                                          |
+| Guía de trabajo         | Creada                                                                                                                 |
+| Identidad y diseño      | Propuesta implementada: Andar, nombre provisional; identidad final pendiente                                           |
+| Base React + Vite       | Implementada y validada                                                                                                |
+| Integración con API     | Lecturas y mutaciones verificadas con datos sintéticos en Django aislado                                               |
+| Tienda y cuenta         | Catálogo con imagen, registro, login, perfil y logout verificados en Django aislado. SMTP pendiente                    |
+| Checkout y pedidos      | Compra, recuperación idempotente, cancelación y cumplimiento verificados con Django aislado                            |
+| Panel administrativo    | Alta, relaciones, edición, ajuste de stock, activación y gestión de pedidos verificados en Django aislado              |
+| Validación y despliegue | 544 pruebas del frontend, 7 escenarios Chrome, 835 pruebas SQLite y 4 de concurrencia PostgreSQL. Despliegue pendiente |
 
-**Próximo paso:** validar alta/edición y circuitos comerciales contra Django con datos de prueba autorizados. La integración del frontend ya pasó sus pruebas unitarias y de navegador; los catálogos y los IDs del detalle están disponibles tras reiniciar Django y consumidos por la UI. La idempotencia de stock/alternancia, los movimientos y las demás ampliaciones de `ODD/endpoints pendientes.md` continúan pendientes. SMTP, identidad definitiva y despliegue también. No se desarrollaron endpoints nuevos ni se modificaron datos comerciales reales.
+**Próximo paso:** configurar el dominio y SMTP del entorno de destino y repetir las comprobaciones de publicación. La instancia local del puerto 8000 ya incluye `4446b42`. La identidad definitiva y las ampliaciones de backend siguen pendientes.
 
 ## 0. Preparación y análisis
 
@@ -98,7 +98,7 @@ Referencias del backend:
 - [x] Implementar y probar resolución de imágenes relativas/absolutas; comprobación con media real pendiente de datos.
 - [x] Consumir `count`, `next`, `previous` y `results`, no el alias `products`; validar paginación multipágina con datos reales cuando existan.
 - [x] Normalizar errores de cuenta por campo/anidados y mostrar mensajes seguros para errores generales (`detail`, `error`, `non_field_errors`); catálogo conserva su manejo de errores.
-- [ ] Tratar errores de red, `401`, `403`, `404`, `409`, `429` y `503` con mensajes y acciones apropiadas.
+- [x] Diferenciar los errores de red, acceso, recurso ausente, conflicto, límite de consultas y servicio temporalmente indisponible en las pantallas principales. En checkout, bloquear el pedido si falla la revisión de disponibilidad y respetar `Retry-After` en respuestas `429` y `503` del POST sin perder la clave del intento.
 - [x] Respetar `Retry-After` en formularios de cuenta y evitar reintentos automáticos; extender la política a futuras mutaciones de checkout.
 - [x] Limitar llamadas redundantes mediante TanStack Query, debounce y revalidación controlada; sin reintentos automáticos.
 - [x] Restringir paginación de categorías, omitir credenciales en lecturas públicas y no registrar tokens. Autenticación implementada en la segunda entrega.
@@ -114,9 +114,9 @@ Referencias del backend:
 - [x] Crear botones, enlaces, campos, selectores, avisos y componentes de carga para esta entrega.
 - [x] Definir estados de carga, vacío, error y éxito en las pantallas implementadas.
 - [x] Incorporar etiquetas, HTML semántico, foco visible y navegación por teclado; auditoría exhaustiva pendiente.
-- [ ] Gestionar foco y cierre por teclado en cualquier diálogo o panel superpuesto.
+- [x] Gestionar foco y cierre por teclado en el menú móvil y en las confirmaciones de gestión y pedidos. Los formularios de confirmación son secciones en línea.
 - [x] Respetar `prefers-reduced-motion` y evitar animación decorativa innecesaria.
-- [ ] Revisar contraste, textos largos y distribución en móvil, tableta y escritorio.
+- [x] Revisar contraste y distribución con axe-core y Chrome a 320, 768 y 1440 px en las rutas detalladas en el registro, con un nombre de producto de 100 caracteres.
 
 **Criterio de finalización:** componentes accesibles y coherentes, no sólo una pantalla estática.
 
@@ -124,7 +124,7 @@ Referencias del backend:
 
 API principal: `GET /api/product/public_catalog/`, `GET /api/product/{id}/public_detail/` y `GET /api/category/public_list/`.
 
-- [ ] Mostrar productos reales con imagen, nombre, precio ARS, talle y color.
+- [x] Mostrar productos con imagen, nombre, precio ARS, talle y color. Verificado en catálogo y detalle contra Django con un producto sintético.
 - [x] Implementar categorías, búsqueda con debounce y ordenamiento admitido por la API; probados con dataset demo y contratos simulados.
 - [x] Mantener filtros y página en la URL para compartir y recuperar la navegación.
 - [x] Incorporar paginación y reiniciarla al cambiar filtros; prueba multipágina real pendiente de datos.
@@ -132,7 +132,7 @@ API principal: `GET /api/product/public_catalog/`, `GET /api/product/{id}/public
 - [x] Crear detalle público con cantidad y acción para agregar al carrito; probado con demo, pendiente de producto real.
 - [x] Tratar cada `id` como una variante independiente; no agrupar productos por nombre.
 - [x] No inventar cantidades de stock, descuentos, reseñas, descripciones ni galerías. Demo explícita sin fallback automático.
-- [ ] Definir cómo obtener opciones de talle y color antes de ofrecer filtros por ID; verificar si requieren endpoints adicionales.
+- [x] Definir cómo obtener las opciones para filtros por ID. Las referencias privadas requieren administrador. Se documentó en `ODD/endpoints pendientes.md` el contrato público de facetas a acordar antes de implementar estos filtros.
 - [x] Tratar un detalle no disponible sin afirmar que sabemos si se agotó, se desactivó o no existe.
 
 **Criterio de finalización:** catálogo y detalle utilizables sin autenticación y conectados a la API real.
@@ -165,8 +165,9 @@ API principal: `GET /api/product/public_catalog/`, `GET /api/product/{id}/public
 - [x] No consumir tokens por un GET, no incluir analytics/imágenes externas en esas páginas y mantener `no-referrer`.
 - [x] No exigir verificación de email para ingresar ni añadir una barrera inexistente a futuras compras.
 - [x] Mostrar perfil en modo lectura y accesos a pedidos y, para el rol correspondiente, a gestión.
-- [ ] Validar autenticación y registro contra Django usando una cuenta de prueba autorizada.
-- [ ] Configurar `FRONTEND_URL` y SMTP y probar enlaces/entrega real de correos. No se alteró la configuración del backend.
+- [x] Validar registro, login, perfil y logout contra Django con una cuenta sintética en una base aislada.
+- [x] Verificar los enlaces de recuperación y verificación con `FRONTEND_URL` configurado y SMTP local aislado. Los correos llegaron al buzón de prueba y sus formularios se completaron en Chrome.
+- [ ] Configurar `FRONTEND_URL` y el proveedor SMTP en el entorno de destino y comprobar la entrega allí.
 
 **Criterio de finalización:** registro, login, logout y flujos de correo probados; no afirmar entrega efectiva sólo por una respuesta genérica.
 
@@ -185,7 +186,7 @@ API principal: `POST /api/order/` con autenticación e `Idempotency-Key`.
 - [x] Mostrar confirmación y datos recibidos del servidor, sin confundir pedido con pago.
 - [x] Retirar sólo líneas sin cambios posteriores; no vaciar la bolsa de otra sesión ni retener artículos comprados por haber aceptado un precio actualizado.
 - [x] Probar `201`, replay `200`, `409`, almacenamiento corrupto/no disponible, red cortada y recuperación después de recarga con fixtures.
-- [ ] Validar checkout transaccional de extremo a extremo contra una base de prueba real, sin afectar inventario comercial.
+- [x] Validar checkout transaccional contra Django en una base aislada. Una respuesta descartada tras el `201` se recuperó con `200`, el mismo pedido y una sola reserva. La cancelación restituyó la unidad reservada.
 
 **Criterio de finalización:** una compra real genera un único pedido incluso si se pierde la respuesta y se reintenta.
 
@@ -218,11 +219,11 @@ Ruta implementada: `/gestion`. Las operaciones se conectan a contratos existente
 - [x] Conservar IDs actuales que no figuren en los listados salvo eliminación explícita; bloquear la relación cuyo array de IDs falte o cuyo catálogo no esté listo.
 - [x] Bloquear el editor ante resultado incierto y exigir recargar el producto descartando la selección local; no reintentar la escritura automáticamente.
 - [x] Validar alta/relaciones: 32 nuevos tests del editor, 544 unitarios/componentes totales y 48 escenarios comerciales Chrome aprobados en 320/390/768/1440 px. Casos de IDs duplicados por nombre, omisión/vaciado, referencias ausentes y recuperación sin repetir PATCH.
-- [ ] Validar creación y modificación de relaciones de extremo a extremo contra Django con datos de prueba autorizados.
-- [ ] Ampliar en backend la idempotencia de `update_stock`/`toggle_status`; los catálogos e IDs del detalle no resuelven este pendiente.
+- [x] Validar en Chrome el alta desde catálogos, la asignación de categoría y proveedor, y el vaciado del proveedor conservando la categoría, con Django aislado y datos sintéticos.
+- [x] Integrar la idempotencia de `update_stock` y `toggle_status` desde `8586418`. Guardar en la pestaña la clave y los datos por cuenta y producto, y recuperar manualmente la misma operación.
 - [x] Activar/desactivar con confirmación y gestionar borrado protegido, recomendando desactivar.
-- [x] Ajustar stock sólo mediante `update_stock`; ante resultado incierto exigir revisión antes de otra operación, sin replay prometido.
-- [x] Mostrar filtros de stock bajo y agotado.
+- [x] Ajustar stock sólo mediante `update_stock`. Ante un resultado incierto, bloquear otras ediciones del producto y ofrecer recuperar el mismo ajuste. Mostrar las existencias vigentes con una lectura posterior.
+- [x] Mostrar filtros de stock bajo y agotado. Combinar en gestión con color y talle seleccionados desde los catálogos privados, guardar los IDs en la URL y reiniciar la página al cambiar un filtro.
 - [x] Consultar pedidos administrativos con filtros y paginación.
 - [x] Registrar únicamente pago conciliado manualmente con referencia, importe exacto y confirmación explícita.
 - [x] Registrar envío/entrega sólo en los estados permitidos.
@@ -239,14 +240,16 @@ Ruta implementada: `/gestion`. Las operaciones se conectan a contratos existente
 - [x] Probar con Playwright el circuito artículo → bolsa → login → checkout → pedido → cancelación, mediante API interceptada.
 - [x] Probar conflictos de stock/clave, expiración de sesión, replay y red cortada mediante pruebas unitarias y navegador con fixtures.
 - [x] Probar separación visual y acceso a consultas de cliente/administrador. En la fase posterior se verificaron en vivo GET `/api/color/` y GET `/api/size/`: anónimo `401`, administrador `200`, Visitante `403`.
-- [ ] Completar validación de permisos y mutaciones del resto del circuito administrativo con datos de prueba autorizados; las comprobaciones live de catálogos no la sustituyen.
+- [x] Verificar en Django aislado edición de producto, ajuste de stock, desactivación y reactivación, registro manual de pago, envío y entrega. Comprobar rechazo de escrituras de producto por un cliente y de lectura de un pedido ajeno.
+- [x] Verificar desde la UI el borrado protegido (`409`) con un pedido asociado y con stock inicial auditado, y el borrado exitoso (`204`) para una variante sin movimientos ni pedidos.
 - [x] Revisar capturas de inicio, cuenta, registro, checkout y gestión en móvil/escritorio. Auditoría visual exhaustiva del resto pendiente.
-- [ ] Revisar teclado, foco, contraste y movimiento reducido.
+- [x] Revisar teclado, foco, contraste y movimiento reducido en Chrome en las vistas y acciones registradas. La revisión automática se complementó con pruebas de teclado, con una revisión de lectores de pantalla todavía pendiente.
 - [x] Ejecutar lint, tipos, formato, 409 pruebas unitarias/componentes y build con carga diferida de checkout/pedidos/gestión en la tercera entrega (antecedente histórico, no validación de los cambios nuevos).
 - [x] Registrar antecedentes posteriores comunicados: frontend con 512 pruebas aprobadas antes de los nuevos tests; backend con 98 tests aislados SQLite aprobados en fase anterior. No son conteos finales de esta actualización.
 - [x] Cerrar validación de esta integración: build, lint, formato, 544 tests unitarios/componentes y 110 escenarios de navegador aprobados (48 comercio, 40 cuenta, 16 tienda demo, 6 lectura real). Capturas del editor de relaciones revisadas en móvil/escritorio.
-- [ ] Verificar reescritura de rutas de la SPA para accesos directos y enlaces de correo.
-- [ ] Documentar API, CORS/proxy, media, HTTPS y cabeceras necesarias para producción.
+- [x] Verificar el fallback del build servido por Apache local, incluidos accesos directos a productos y flujos de correo. API, media y assets inexistentes devolvieron `404`.
+- [ ] Repetir la validación de rutas, cabeceras y HTTPS en el dominio de destino.
+- [x] Documentar API, CORS/proxy, media, HTTPS y cabeceras de producción en `README.md`.
 - [x] Actualizar `README.md` con instalación, comandos, configuración y limitaciones.
 - [x] Registrar exactamente qué validaciones se ejecutaron y qué queda sin verificar.
 
@@ -267,17 +270,52 @@ Cualquier incorporación requiere revisar y, cuando corresponda, ampliar el back
 
 ## Decisiones abiertas
 
-| Decisión                                 | Situación                                                                                               |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| Nombre, público e identidad de marca     | Andar y moda urbana como propuesta; confirmación final pendiente                                        |
-| Dirección visual y fotografías           | Blanco/cobalto, DM Sans + Space Grotesk; fotos Unsplash de referencia a reemplazar                      |
-| Versiones y gestor de paquetes           | npm, React 19, Vite 8 y TypeScript 5.9; versiones exactas en lockfile                                   |
-| Acceso a Django por proxy o CORS directo | Proxy Vite en desarrollo; producción debe configurar proxy o CORS explícitamente                        |
-| Sesión persistente                       | Propuesta inicial: token en memoria; persistencia segura requiere diseño adicional                      |
-| Instrucciones para pago manual           | Falta definir contenido comercial real; no inventar datos bancarios                                     |
-| Panel administrativo                     | Implementado, con alta y relaciones integradas; validación transaccional real y ampliaciones pendientes |
+| Decisión                                 | Situación                                                                                                 |
+| ---------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Nombre, público e identidad de marca     | Andar y moda urbana como propuesta; confirmación final pendiente                                          |
+| Dirección visual y fotografías           | Blanco/cobalto, DM Sans + Space Grotesk; fotos Unsplash de referencia a reemplazar                        |
+| Versiones y gestor de paquetes           | npm, React 19, Vite 8 y TypeScript 5.9; versiones exactas en lockfile                                     |
+| Acceso a Django por proxy o CORS directo | Proxy Vite en desarrollo; producción debe configurar proxy o CORS explícitamente                          |
+| Sesión persistente                       | Propuesta inicial: token en memoria; persistencia segura requiere diseño adicional                        |
+| Instrucciones para pago manual           | Falta definir contenido comercial real; no inventar datos bancarios                                       |
+| Panel administrativo                     | Alta, relaciones, edición, ajuste de stock, activación y gestión de pedidos verificados en Django aislado |
 
 ## Registro de avances
+
+### Recuperación idempotente de stock y activación
+
+- Swagger del puerto 8000 publica `Idempotency-Key` para ambos PATCH. El equipo de backend informó 846 pruebas y 47 subpruebas en PostgreSQL, incluidas operaciones simultáneas. También documentó el borrado protegido por movimientos de stock inicial y agregó los encabezados CORS.
+- En Chrome con Django `8586418` y SQLite temporal, el primer PATCH de cada operación devolvió `200`, se descartó esa respuesta y se recargó el navegador. Al recuperar desde la interfaz, el mismo encabezado y cuerpo devolvieron `Idempotency-Replayed: true`. El replay no retiró stock ni alternó el estado una segunda vez. Una clave de retiro usada con una cantidad y acción distintas devolvió `409`.
+- Se aplicó otro cambio de stock y otro cambio de estado entre el primer PATCH y su replay. El editor mostró los datos actuales de Django en ambos casos. Las mutaciones se realizaron sobre datos sintéticos, fuera de la instancia del puerto 8000. La base aislada registró stock inicial 20, retiro de 13 y alta posterior de 2, sin movimientos duplicados.
+- Pasaron build, lint, formato, 550 pruebas del frontend y 52 escenarios de comercio en Chrome. Los 6 escenarios de lectura contra el puerto 8000 pasaron al ejecutarse con un worker. La primera corrida concurrente falló en geografía, que respondió correctamente en la repetición secuencial.
+
+### Catálogos de gestión y recuperación de checkout
+
+- En el puerto 8000 se confirmó que Swagger responde, OpenAPI publica `GET /api/color/` y `GET /api/size/` y el detalle documenta `category_ids` y `supplier_ids`. Los dos GET devolvieron `401` sin sesión. El equipo de backend informó la actualización a `569b617`, los permisos de Administrador y Visitante, el rechazo de POST con `405` y 99 pruebas aprobadas.
+- El listado de gestión filtra por IDs de color y talle con las opciones de Django. Conserva el resto de los filtros del enlace y reinicia la paginación al cambiar una selección. En Chrome a 390 y 1440 px se verificó la combinación de color, talle y stock bajo contra Django aislado. El listado y el alta compartieron los catálogos durante la navegación.
+- Checkout bloquea el POST si la revisión de disponibilidad falla, incluso cuando la pantalla conserva precios anteriores. Un `503` del POST con `Retry-After` conserva la clave y el cuerpo, espera el plazo del servidor incluso tras recargar y permite recuperar el mismo intento.
+- Pasaron build, lint, formato y 548 pruebas unitarias y de componentes. Chrome aprobó 52 escenarios de comercio, 6 de lectura contra el puerto 8000 y los 2 recorridos administrativos aislados. Las comprobaciones contra el puerto 8000 fueron de lectura.
+
+### Accesibilidad, borrado protegido y prueba de publicación local
+
+- Se corrigieron nombres accesibles de la bolsa, las imágenes enlazadas del catálogo y el enlace de marca de cuenta. El menú móvil admite Escape desde el botón o los enlaces. Las confirmaciones de productos y pedidos reciben el foco al abrirse y lo devuelven al control de origen al cancelar. El conflicto de borrado se muestra junto a la confirmación.
+- axe-core 4.14.1 ejecutó comprobaciones WCAG 2.0/2.1 A y AA en 30 combinaciones de vista y ancho. Se revisaron inicio, catálogo, dos detalles, bolsa, ingreso, registro, ambos enlaces de correo y edición de producto a 320, 768 y 1440 px. No se detectaron infracciones automáticas ni desbordamiento horizontal en esas muestras. Una variante usó un nombre de 100 caracteres. Queda pendiente una revisión con lector de pantalla.
+- En Django aislado `569b617`, el DELETE devolvió `409` para un producto con un pedido y para otro con un movimiento de stock inicial pero sin pedidos. El primer producto y su pedido conservaron sus datos. Una variante con stock cero y sin movimientos ni pedidos devolvió `204`. El frontend vuelve al listado sin volver a consultar el detalle eliminado. Se agregó una prueba de regresión para el caso en que esa lectura devolvería `404`.
+- El build servido por Apache local abrió rutas directas de producto y de correo. El proxy entregó JSON y preservó los `404` de API, media y assets. Se comprobó el servicio de archivos y las cabeceras `Referrer-Policy` y `X-Content-Type-Options`. Django entregó los dos correos a un SMTP local aislado. Chrome abrió los enlaces, confirmó la verificación y permitió ingresar con la contraseña actualizada. El proveedor SMTP, HTTPS y los orígenes del entorno de destino siguen por validar.
+- Validación del frontend de esta entrega: build, lint, formato, 545 pruebas unitarias y de componentes, 16 escenarios de tienda, 48 de comercio, 40 de cuenta y 6 de lectura contra el backend del puerto 8000 en Chrome.
+
+### Comprobación de la instancia local en el puerto 8000
+
+- La instancia en `http://localhost:8000` respondió `200` en Swagger y en `/health/ready/`. Pasaron los 6 escenarios de lectura del frontend en Chrome de escritorio y móvil, con 2 productos y 2 categorías disponibles en el catálogo público durante la prueba.
+- Los GET de `/api/color/` y `/api/size/` devolvieron `404`. OpenAPI tampoco publicó esas rutas ni los campos `category_ids` y `supplier_ids` en `ProductDetail`. El alta y el editor de relaciones requieren levantar una revisión que incluya `4446b42`, tal como se comprobó en la instancia aislada. Esta revisión usó únicamente lecturas.
+
+### Validación transaccional en Django aislado — 2026-12-21
+
+- El checkout local `6106b51` devolvió `404` para colores y talles y omitió los arrays de IDs en el detalle. El commit `4446b42` incorpora esos contratos. La prueba completa usó `origin/main` en `569b617`, desde un checkout temporal, con Django 5.2.17 del entorno local. La rama de trabajo del backend quedó en `6106b51`.
+- Chrome verificó alta con imagen, asignación y vaciado de relaciones, edición, ajuste de stock y activación. También verificó registro, logout, login, compra con dirección, acceso al pedido propio, cancelación y el circuito administrativo de pago manual, envío y entrega. El pago usó una referencia sintética.
+- El primer POST de checkout llegó a Django y devolvió `201`. Se descartó esa respuesta en el navegador. Tras recargar e iniciar sesión, se repitieron la clave y el cuerpo, Django devolvió `200` con el mismo ID, el cliente tuvo un solo pedido y el stock quedó en 7 de 8 unidades. La cancelación devolvió el stock a 8.
+- Validación de esta entrega: build y 544 pruebas del frontend, 1 circuito transaccional de escritorio y 6 escenarios de lectura en Chrome de escritorio/móvil. En el backend revisado pasaron 835 pruebas con SQLite, con 5 omitidas, y 4 pruebas de concurrencia en PostgreSQL temporal. Los tests de Django emitieron avisos por el directorio `staticfiles` ausente en el checkout aislado.
+- Las escrituras se hicieron sobre SQLite temporal con cuentas y artículos sintéticos. Quedan pendientes SMTP, prueba del entorno desplegado y la auditoría de accesibilidad. El circuito transaccional de navegador se ejecutó en escritorio.
 
 ### Actualización de contratos e integración administrativa — 2026-12-12
 
